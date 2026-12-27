@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0f2952"/>
+      <stop offset="100%" stop-color="#1e40af"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0b1b3a" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <!-- App icon background -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- Book group -->
+  <g filter="url(#shadow)">
+    <!-- Back cover edge -->
+    <rect x="108" y="88" width="296" height="336" rx="28" fill="#1e3a8a"/>
+    <!-- Page stack at bottom -->
+    <rect x="118" y="384" width="280" height="32" rx="14" fill="#e2e8f0"/>
+    <line x1="158" y1="396" x2="386" y2="396" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+    <line x1="158" y1="406" x2="386" y2="406" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+    <!-- Front cover -->
+    <rect x="108" y="82" width="290" height="312" rx="26" fill="#ffffff"/>
+    <!-- Left spine -->
+    <path d="M134 82 H166 V394 H134 A26 26 0 0 1 108 368 V108 A26 26 0 0 1 134 82 Z" fill="url(#spine)"/>
+    <!-- Spine subtle highlight -->
+    <line x1="156" y1="96" x2="156" y2="380" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="3"/>
+
+    <!-- Bookmark ribbon -->
+    <path d="M326 394 V442 L348 424 L370 442 V394 Z" fill="#f59e0b"/>
+
+    <!-- Cover decorative lines -->
+    <line x1="202" y1="168" x2="362" y2="168" stroke="#dbeafe" stroke-width="6" stroke-linecap="round"/>
+    <line x1="202" y1="298" x2="362" y2="298" stroke="#dbeafe" stroke-width="6" stroke-linecap="round"/>
+    <rect x="228" y="318" width="108" height="14" rx="7" fill="#e0e7ff"/>
+    <rect x="248" y="342" width="68" height="10" rx="5" fill="#e0e7ff"/>
+
+    <!-- Text "English" on cover -->
+    <text
+      x="282"
+      y="246"
+      text-anchor="middle"
+      font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif"
+      font-size="58"
+      font-weight="800"
+      letter-spacing="-1"
+      fill="#1e3a8a">English</text>
+  </g>
+</svg>
