@@ -828,37 +828,83 @@ def wait_for_live_url(url: str, max_wait: int = 120) -> None:
         time.sleep(10)
 
 
-def send_telegram_notification(date_str: str) -> None:
-    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    raw_chat_ids = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if not token or not raw_chat_ids:
-        print("[info] Telegram secrets not set; skipping notification.", flush=True)
-        return
-
+def parse_lesson_summary(date_str: str) -> tuple[str, str, list[dict]] | None:
     page_path = ROOT / f"{date_str}.html"
     if not page_path.exists():
-        print(f"[warn] {page_path.name} not found; skipping Telegram notification.", flush=True)
-        return
-
+        print(f"[warn] {page_path.name} not found; skipping notification.", flush=True)
+        return None
     page = page_path.read_text(encoding="utf-8")
     h1_m = re.search(r"<h1>(.*?)</h1>", page, flags=re.S)
     zh_m = re.search(r'<p class="zh-headline">(.*?)</p>', page, flags=re.S)
     vocab_m = re.search(r"const VOCAB = (\[.*?\]);", page, flags=re.S)
-
     headline_en = strip_html(h1_m.group(1)) if h1_m else f"Daily Lesson {date_str}"
     headline_zh = strip_html(zh_m.group(1)) if zh_m else ""
-    vocab_lines = []
+    vocab_items: list[dict] = []
     if vocab_m:
         try:
             vocab_items = json.loads(vocab_m.group(1).replace("<\\/", "</"))
-            for v in vocab_items[:5]:
-                vocab_lines.append(f"• <b>{html.escape(v['word'])}</b> ({html.escape(v.get('pos', ''))}) — {html.escape(v.get('zh', ''))}")
         except Exception as exc:
-            print(f"[warn] Could not parse vocab for Telegram: {exc}", file=sys.stderr, flush=True)
+            print(f"[warn] Could not parse vocab for notification: {exc}", file=sys.stderr, flush=True)
+    return headline_en, headline_zh, vocab_items
+
+
+def send_onesignal_notification(date_str: str, headline_en: str, headline_zh: str, vocab_items: list[dict]) -> None:
+    app_id = os.environ.get("ONESIGNAL_APP_ID", "").strip()
+    rest_key = os.environ.get("ONESIGNAL_REST_API_KEY", "").strip()
+    if not app_id or not rest_key:
+        print("[info] OneSignal secrets not set; skipping Web Push.", flush=True)
+        return
 
     lesson_url = f"{SITE_BASE_URL}/{date_str}.html"
-    wait_for_live_url(lesson_url)
+    words_preview = ", ".join(v["word"] for v in vocab_items[:5] if v.get("word"))
+    body_lines = [headline_zh or headline_en]
+    if headline_zh and headline_en:
+        body_lines = [headline_zh, headline_en]
+    if words_preview:
+        body_lines.append(f"單字：{words_preview}")
 
+    payload = json.dumps(
+        {
+            "app_id": app_id,
+            "target_channel": "push",
+            "included_segments": ["All"],
+            "headings": {"en": f"📖 每日英文新聞（{date_str}）"},
+            "contents": {"en": "\n".join(body_lines)},
+            "url": lesson_url,
+        }
+    ).encode("utf-8")
+
+    req = urllib.request.Request(
+        "https://api.onesignal.com/notifications",
+        data=payload,
+        headers={
+            "Authorization": f"Key {rest_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            resp_body = resp.read().decode("utf-8", errors="replace")[:300]
+            print(f"[done] Sent OneSignal Web Push: HTTP {resp.status} | {resp_body}", flush=True)
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")[:400]
+        print(f"[warn] OneSignal send failed: HTTP {exc.code} | {body}", file=sys.stderr, flush=True)
+        raise
+
+
+def send_telegram_notification(date_str: str, headline_en: str, headline_zh: str, vocab_items: list[dict]) -> None:
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    raw_chat_ids = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not raw_chat_ids:
+        print("[info] Telegram secrets not set; skipping Telegram notification.", flush=True)
+        return
+
+    vocab_lines = [
+        f"• <b>{html.escape(v['word'])}</b> ({html.escape(v.get('pos', ''))}) — {html.escape(v.get('zh', ''))}"
+        for v in vocab_items[:5]
+    ]
+    lesson_url = f"{SITE_BASE_URL}/{date_str}.html"
     parts = [
         f"📖 <b>每日英文新聞（{date_str}）</b>",
         "",
@@ -905,10 +951,23 @@ def send_telegram_notification(date_str: str) -> None:
             raise
 
 
+def send_notifications(date_str: str) -> None:
+    parsed = parse_lesson_summary(date_str)
+    if not parsed:
+        return
+    headline_en, headline_zh, vocab_items = parsed
+    has_onesignal = bool(os.environ.get("ONESIGNAL_APP_ID", "").strip() and os.environ.get("ONESIGNAL_REST_API_KEY", "").strip())
+    has_telegram = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() and os.environ.get("TELEGRAM_CHAT_ID", "").strip())
+    if has_onesignal or has_telegram:
+        wait_for_live_url(f"{SITE_BASE_URL}/{date_str}.html")
+    send_onesignal_notification(date_str, headline_en, headline_zh, vocab_items)
+    send_telegram_notification(date_str, headline_en, headline_zh, vocab_items)
+
+
 def main() -> None:
     date_str = os.environ.get("LESSON_DATE", "").strip() or dt.datetime.now(TAIPEI).strftime("%Y-%m-%d")
     if "--notify" in sys.argv[1:]:
-        send_telegram_notification(date_str)
+        send_notifications(date_str)
         return
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()

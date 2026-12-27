@@ -1,0 +1,24 @@
+{
+  "name": "每日英文新聞學習",
+  "short_name": "每日英文",
+  "description": "每天一則科技或生活英文新聞、雙語重點摘要、5 個發音單字卡與互動測驗。",
+  "start_url": "/daily-us-news/",
+  "scope": "/daily-us-news/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
