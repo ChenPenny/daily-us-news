@@ -442,8 +442,14 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
         <span>來源：{source_name}（{date_str}）</span>
         <a href="{source_url}" target="_blank" rel="noopener noreferrer">閱讀原文 ↗</a>
         <button class="icon-btn" id="speakDigestBtn" type="button">🔊 朗讀英文摘要</button>
+        <label class="speed-control">聲音
+          <select class="speed-select voice-select" aria-label="朗讀聲音性別">
+            <option value="female" selected>女聲</option>
+            <option value="male">男聲</option>
+          </select>
+        </label>
         <label class="speed-control">語速
-          <select class="speed-select" aria-label="朗讀語速">
+          <select class="speed-select rate-select" aria-label="朗讀語速">
             <option value="0.6">0.6x 超慢</option>
             <option value="0.75">0.75x 慢速</option>
             <option value="0.9" selected>0.9x 微慢</option>
@@ -469,8 +475,14 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
       <div class="section-header">
         <h2>📚 五個必學單字卡（Vocabulary Flashcards）</h2>
         <div class="progress-wrap">
+          <label class="speed-control">聲音
+            <select class="speed-select voice-select" aria-label="單字朗讀聲音性別">
+              <option value="female" selected>女聲</option>
+              <option value="male">男聲</option>
+            </select>
+          </label>
           <label class="speed-control">語速
-            <select class="speed-select" aria-label="單字朗讀語速">
+            <select class="speed-select rate-select" aria-label="單字朗讀語速">
               <option value="0.6">0.6x</option>
               <option value="0.75">0.75x</option>
               <option value="0.9" selected>0.9x</option>
@@ -527,31 +539,53 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
     themeToggle.addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
 
     let activeUtterance = null;
-    let cachedEnglishVoice = null;
     let activeSpeakBtn = null;
-    function pickEnglishVoice() {{
+    const GENDER_KEY = "daily-us-news-voice-gender";
+    const FEMALE_RE = /samantha|ava|allison|nicky|zoe|susan|karen|moira|tessa|victoria|kate|serena|aria|jenny|zira|hazel|libby|sonia|natasha|fiona|veena|sara|emma|michelle|joanna|ivy|kendra|kimberly|salli|google us english|female/i;
+    const MALE_RE = /alex|aaron|daniel|evan|nathan|tom|oliver|fred|gordon|lee|rishi|david|mark|guy|christopher|ryan|thomas|george|james|andrew|brian|eric|jacob|arthur|matthew|joey|justin|kevin|male/i;
+    function getVoiceGender() {{
+      const g = localStorage.getItem(GENDER_KEY);
+      return g === "male" ? "male" : "female";
+    }}
+    function pickEnglishVoice(gender) {{
       if (!("speechSynthesis" in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
-      if (!voices.length) return cachedEnglishVoice;
+      if (!voices.length) return null;
+      const want = gender === "male" ? "male" : "female";
+      const wantRe = want === "male" ? MALE_RE : FEMALE_RE;
+      const avoidRe = want === "male" ? FEMALE_RE : MALE_RE;
       const enUS = voices.filter((v) => /^en[-_]US$/i.test(v.lang));
       const anyEn = voices.filter((v) => /^en([-_]|$)/i.test(v.lang));
-      cachedEnglishVoice =
-        enUS.find((v) => /samantha|ava|alex|allison|nicky|aaron/i.test(v.name)) ||
-        enUS.find((v) => v.localService) ||
-        enUS[0] ||
-        anyEn.find((v) => v.localService) ||
-        anyEn[0] ||
+      const pick = (list) =>
+        list.find((v) => wantRe.test(v.name) && v.localService) ||
+        list.find((v) => wantRe.test(v.name)) ||
         null;
-      return cachedEnglishVoice;
+      return (
+        pick(enUS) ||
+        pick(anyEn) ||
+        enUS.find((v) => !avoidRe.test(v.name)) ||
+        anyEn.find((v) => !avoidRe.test(v.name)) ||
+        enUS[0] ||
+        anyEn[0] ||
+        null
+      );
     }}
     if ("speechSynthesis" in window) {{
-      pickEnglishVoice();
+      pickEnglishVoice(getVoiceGender());
       if (typeof window.speechSynthesis.addEventListener === "function") {{
-        window.speechSynthesis.addEventListener("voiceschanged", pickEnglishVoice);
+        window.speechSynthesis.addEventListener("voiceschanged", () => pickEnglishVoice(getVoiceGender()));
       }} else {{
-        window.speechSynthesis.onvoiceschanged = pickEnglishVoice;
+        window.speechSynthesis.onvoiceschanged = () => pickEnglishVoice(getVoiceGender());
       }}
     }}
+    const voiceSelects = Array.from(document.querySelectorAll(".voice-select"));
+    function applyVoiceGender(gender) {{
+      const val = gender === "male" ? "male" : "female";
+      localStorage.setItem(GENDER_KEY, val);
+      voiceSelects.forEach((sel) => {{ sel.value = val; }});
+    }}
+    applyVoiceGender(getVoiceGender());
+    voiceSelects.forEach((sel) => sel.addEventListener("change", (e) => applyVoiceGender(e.target.value)));
     function resetSpeakBtn() {{
       if (activeSpeakBtn && activeSpeakBtn.dataset.origLabel) {{
         activeSpeakBtn.textContent = activeSpeakBtn.dataset.origLabel;
@@ -559,7 +593,7 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
       activeSpeakBtn = null;
     }}
     const RATE_KEY = "daily-us-news-rate";
-    const speedSelects = Array.from(document.querySelectorAll(".speed-select"));
+    const speedSelects = Array.from(document.querySelectorAll(".rate-select"));
     function getSpeechRate() {{
       const val = parseFloat(localStorage.getItem(RATE_KEY) || "0.9");
       return Number.isFinite(val) ? Math.min(1.5, Math.max(0.5, val)) : 0.9;
@@ -591,7 +625,7 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
       u.lang = "en-US";
       u.rate = getSpeechRate();
       u.volume = 1;
-      const voice = pickEnglishVoice();
+      const voice = pickEnglishVoice(getVoiceGender());
       if (voice) u.voice = voice;
       activeUtterance = u;
       if (btn) {{
