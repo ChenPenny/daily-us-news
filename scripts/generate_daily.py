@@ -21,10 +21,17 @@ INDEX_PATH = ROOT / "index.html"
 ANCHOR = "<!-- New daily entries are prepended here -->"
 TAIPEI = ZoneInfo("Asia/Taipei")
 
-RSS_FEEDS = [
-    ("NPR News", "https://feeds.npr.org/1001/rss.xml"),
-    ("BBC News (US & Canada)", "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml"),
-    ("The New York Times (U.S.)", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"),
+TECH_FEEDS = [
+    ("NPR Technology", "https://feeds.npr.org/1019/rss.xml", "Tech"),
+    ("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml", "Tech"),
+    ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab", "Tech"),
+    ("The New York Times (Technology)", "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", "Tech"),
+]
+
+LIFESTYLE_FEEDS = [
+    ("The New York Times (Well)", "https://rss.nytimes.com/services/xml/rss/nyt/Well.xml", "Lifestyle"),
+    ("The New York Times (Style & Lifestyle)", "https://rss.nytimes.com/services/xml/rss/nyt/FashionandStyle.xml", "Lifestyle"),
+    ("NPR Wellness & Health", "https://feeds.npr.org/1027/rss.xml", "Lifestyle"),
 ]
 
 
@@ -51,14 +58,20 @@ def existing_headlines() -> set[str]:
     return {strip_html(m).lower() for m in matches}
 
 
-def pick_news_item(seen_titles: set[str]) -> dict[str, str]:
+def pick_news_item(seen_titles: set[str], date_str: str) -> dict[str, str]:
+    # Alternate between Tech (even day) and Lifestyle (odd day), falling back to the other if needed.
+    try:
+        day_num = dt.date.fromisoformat(date_str).toordinal()
+    except ValueError:
+        day_num = 0
+    ordered_feeds = (TECH_FEEDS + LIFESTYLE_FEEDS) if day_num % 2 == 0 else (LIFESTYLE_FEEDS + TECH_FEEDS)
     candidates: list[dict[str, str]] = []
-    for source_name, feed_url in RSS_FEEDS:
+    for source_name, feed_url, topic in ordered_feeds:
         try:
             raw = fetch_url(feed_url)
             root = ET.fromstring(raw)
         except Exception as exc:
-            print(f"[warn] Failed to fetch {source_name}: {exc}", file=sys.stderr)
+            print(f"[warn] Failed to fetch {source_name}: {exc}", file=sys.stderr, flush=True)
             continue
 
         for item in root.findall(".//item")[:10]:
@@ -70,16 +83,10 @@ def pick_news_item(seen_titles: set[str]) -> dict[str, str]:
                 continue
             if title.lower() in seen_titles:
                 continue
-            # Prefer clearly U.S.-relevant items from NPR
-            if source_name == "NPR News" and not re.search(
-                r"\b(U\.S\.|US|America|American|Congress|Senate|House|White House|Trump|Biden|Supreme Court|FBI|FAA|NASA|Fed|economy|states?|New York|California|Texas|Florida|Washington|Chicago|Boston)\b",
-                f"{title} {desc}",
-                flags=re.I,
-            ):
-                continue
             candidates.append(
                 {
                     "source": source_name,
+                    "topic": topic,
                     "title": title,
                     "description": desc,
                     "link": link,
@@ -92,7 +99,7 @@ def pick_news_item(seen_titles: set[str]) -> dict[str, str]:
             break
 
     if not candidates:
-        raise RuntimeError("Could not find any fresh U.S. news item from RSS feeds.")
+        raise RuntimeError("Could not find any fresh Tech or Lifestyle news item from RSS feeds.")
     return candidates[0]
 
 
@@ -199,11 +206,13 @@ def call_gemini(api_key: str, prompt: str) -> dict:
 
 
 def build_prompt(item: dict[str, str], date_str: str) -> str:
+    topic = item.get("topic", "Tech / Lifestyle")
     return f"""
-You are an expert English teacher creating a daily U.S. news English lesson for Traditional Chinese (繁體中文) learners (B2–C1 level).
+You are an expert English teacher creating a daily {topic} news English lesson for Traditional Chinese (繁體中文) learners (B2–C1 level).
 
 Use ONLY the facts provided in this news item (do NOT fabricate quotes, statistics, or events not supported by the headline/description; keep the summary faithful and accurate):
 - Date: {date_str}
+- Topic: {topic}
 - Source: {item["source"]}
 - Published: {item["pub_date"]}
 - Headline: {item["title"]}
@@ -214,7 +223,7 @@ Return ONLY valid JSON with this exact schema:
 {{
   "headline_en": "Original or clean English headline",
   "headline_zh": "Natural Traditional Chinese translation of the headline",
-  "category": "Short English label, e.g. U.S. News · Politics / Economy / Tech / Weather",
+  "category": "Short English label, e.g. Tech · AI / Gadgets / Cybersecurity or Lifestyle · Health / Habits / Culture",
   "digest_en": "One concise, clear English paragraph (4-5 sentences) summarizing the story accurately, naturally incorporating all 5 target vocabulary words (exact base or inflected forms).",
   "digest_zh": "Natural Traditional Chinese translation of digest_en.",
   "bullets": [
@@ -386,6 +395,9 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
     .example-en {{ margin: 0; font-weight: 500; }}
     .example-zh {{ margin: 4px 0 0; font-size: 0.9rem; color: var(--text-muted); }}
     .icon-btn {{ border: none; background: var(--primary-soft); color: var(--primary); border-radius: 8px; padding: 5px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }}
+    .speed-control {{ display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 600; color: var(--text-muted); background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; }}
+    .speed-select {{ appearance: none; border: none; background: transparent; color: var(--primary); font-size: 0.84rem; font-weight: 700; cursor: pointer; padding: 2px 4px; }}
+    .speed-select:focus {{ outline: none; }}
     .icon-btn:hover {{ opacity: 0.85; }}
     .learn-toggle {{ display: inline-flex; align-items: center; gap: 6px; font-size: 0.86rem; font-weight: 600; cursor: pointer; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); user-select: none; }}
     .flashcard.learned .learn-toggle {{ background: var(--success-bg); color: var(--success); border-color: var(--success); }}
@@ -427,6 +439,16 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
         <span>來源：{source_name}（{date_str}）</span>
         <a href="{source_url}" target="_blank" rel="noopener noreferrer">閱讀原文 ↗</a>
         <button class="icon-btn" id="speakDigestBtn" type="button">🔊 朗讀英文摘要</button>
+        <label class="speed-control">語速
+          <select class="speed-select" aria-label="朗讀語速">
+            <option value="0.6">0.6x 超慢</option>
+            <option value="0.75">0.75x 慢速</option>
+            <option value="0.9" selected>0.9x 微慢</option>
+            <option value="1">1.0x 正常</option>
+            <option value="1.15">1.15x 微快</option>
+            <option value="1.3">1.3x 快速</option>
+          </select>
+        </label>
       </div>
     </header>
 
@@ -444,6 +466,16 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
       <div class="section-header">
         <h2>📚 五個必學單字卡（Vocabulary Flashcards）</h2>
         <div class="progress-wrap">
+          <label class="speed-control">語速
+            <select class="speed-select" aria-label="單字朗讀語速">
+              <option value="0.6">0.6x</option>
+              <option value="0.75">0.75x</option>
+              <option value="0.9" selected>0.9x</option>
+              <option value="1">1.0x</option>
+              <option value="1.15">1.15x</option>
+              <option value="1.3">1.3x</option>
+            </select>
+          </label>
           <span id="learnedText">已學會 0 / 5</span>
           <div class="progress-bar"><div class="progress-fill" id="learnedBar"></div></div>
         </div>
@@ -523,6 +555,20 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
       }}
       activeSpeakBtn = null;
     }}
+    const RATE_KEY = "daily-us-news-rate";
+    const speedSelects = Array.from(document.querySelectorAll(".speed-select"));
+    function getSpeechRate() {{
+      const val = parseFloat(localStorage.getItem(RATE_KEY) || "0.9");
+      return Number.isFinite(val) ? Math.min(1.5, Math.max(0.5, val)) : 0.9;
+    }}
+    function applySpeechRate(rate) {{
+      const val = String(rate);
+      localStorage.setItem(RATE_KEY, val);
+      speedSelects.forEach((sel) => {{ sel.value = val; }});
+    }}
+    applySpeechRate(getSpeechRate());
+    speedSelects.forEach((sel) => sel.addEventListener("change", (e) => applySpeechRate(e.target.value)));
+
     function speak(text, btn) {{
       if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {{
         alert("此瀏覽器不支援語音朗讀功能。");
@@ -540,7 +586,7 @@ def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
       resetSpeakBtn();
       const u = new SpeechSynthesisUtterance(clean);
       u.lang = "en-US";
-      u.rate = 0.94;
+      u.rate = getSpeechRate();
       u.volume = 1;
       const voice = pickEnglishVoice();
       if (voice) u.voice = voice;
@@ -741,8 +787,8 @@ def main() -> None:
         return
 
     seen = existing_headlines()
-    item = pick_news_item(seen)
-    print(f"[info] Picked news from {item['source']}: {item['title']}")
+    item = pick_news_item(seen, date_str)
+    print(f"[info] Picked {item.get('topic', '')} news from {item['source']}: {item['title']}", flush=True)
 
     data = call_gemini(api_key, build_prompt(item, date_str))
     page_html = render_lesson_html(date_str, item, data)
