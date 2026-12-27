@@ -27,13 +27,6 @@ RSS_FEEDS = [
     ("The New York Times (U.S.)", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"),
 ]
 
-MODELS_TO_TRY = [
-    os.environ.get("GEMINI_MODEL", "").strip(),
-    "gemini-flash-latest",
-    "gemini-2.5-flash",
-]
-MODELS_TO_TRY = [m for m in dict.fromkeys(MODELS_TO_TRY) if m]
-
 
 def strip_html(text: str) -> str:
     text = html.unescape(text or "")
@@ -103,6 +96,58 @@ def pick_news_item(seen_titles: set[str]) -> dict[str, str]:
     return candidates[0]
 
 
+def discover_models(api_key: str) -> list[str]:
+    preferred_env = os.environ.get("GEMINI_MODEL", "").strip()
+    candidates: list[str] = []
+    if preferred_env:
+        candidates.append(preferred_env)
+
+    # Query available models dynamically so deprecated model IDs never break the job.
+    try:
+        req = urllib.request.Request(
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+            headers={"x-goog-api-key": api_key},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        usable: list[str] = []
+        skip_tokens = (
+            "image", "tts", "audio", "embedding", "live", "veo", "imagen",
+            "robotics", "computer-use", "deep-research", "banana", "transcribe",
+            "learnlm", "gemma",
+        )
+        for m in payload.get("models", []):
+            methods = m.get("supportedGenerationMethods") or []
+            if "generateContent" not in methods:
+                continue
+            name = (m.get("name") or "").replace("models/", "").strip()
+            low = name.lower()
+            if not low.startswith("gemini-") or any(t in low for t in skip_tokens):
+                continue
+            usable.append(name)
+
+        def rank(name: str) -> tuple[int, int, float, str]:
+            low = name.lower()
+            # Prefer fast stable flash-lite first, then flash, then newer versions
+            is_lite = 0 if "flash-lite" in low else (1 if "flash" in low else 2)
+            is_preview = 1 if ("preview" in low or "exp" in low) else 0
+            ver_match = re.search(r"gemini-(\d+(?:\.\d+)?)", low)
+            ver_num = float(ver_match.group(1)) if ver_match else 0.0
+            return (is_lite, is_preview, -ver_num, name)
+
+        usable.sort(key=rank)
+        candidates.extend(usable[:8])
+        print(f"[info] Discovered candidate models: {candidates}", flush=True)
+    except Exception as exc:
+        print(f"[warn] Could not list models dynamically: {exc}", file=sys.stderr, flush=True)
+
+    # Static fallbacks
+    for fallback in ("gemini-flash-lite-latest", "gemini-flash-latest"):
+        if fallback not in candidates:
+            candidates.append(fallback)
+    return list(dict.fromkeys(candidates))
+
+
 def call_gemini(api_key: str, prompt: str) -> dict:
     payload = json.dumps(
         {
@@ -114,8 +159,9 @@ def call_gemini(api_key: str, prompt: str) -> dict:
         }
     ).encode("utf-8")
 
+    models = discover_models(api_key)
     last_err: Exception | None = None
-    for model in MODELS_TO_TRY:
+    for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         req = urllib.request.Request(
             url,
@@ -127,15 +173,27 @@ def call_gemini(api_key: str, prompt: str) -> dict:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            print(f"[info] Trying model: {model}", flush=True)
+            with urllib.request.urlopen(req, timeout=120) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
-            text = body["candidates"][0]["content"]["parts"][0]["text"]
-            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
-            print(f"[info] Generated lesson using model: {model}")
-            return json.loads(text)
+            parts = body["candidates"][0]["content"].get("parts", [])
+            text_parts = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")]
+            text = "\n".join(text_parts).strip()
+            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+            parsed = json.loads(text)
+            print(f"[info] Generated lesson using model: {model}", flush=True)
+            return parsed
+        except urllib.error.HTTPError as exc:
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                pass
+            last_err = exc
+            print(f"[warn] Model {model} failed: HTTP {exc.code} {exc.reason} | {err_body}", file=sys.stderr, flush=True)
         except Exception as exc:
             last_err = exc
-            print(f"[warn] Model {model} failed: {exc}", file=sys.stderr)
+            print(f"[warn] Model {model} failed: {exc}", file=sys.stderr, flush=True)
 
     raise RuntimeError(f"All Gemini API models failed. Last error: {last_err}")
 
