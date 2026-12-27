@@ -36,12 +36,12 @@ jobs:
           FORCE_REGENERATE: ${{ github.event.inputs.force_regenerate || '0' }}
         run: python3 scripts/generate_daily.py
 
-      - name: Sync OneSignal public App ID
+      - name: Sync Push Worker public URL
         env:
-          ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
+          PUSH_WORKER_URL: ${{ secrets.PUSH_WORKER_URL }}
         run: |
-          if [ -n "$ONESIGNAL_APP_ID" ]; then
-            printf '// Auto-updated by GitHub Actions from the ONESIGNAL_APP_ID repository secret.\nwindow.ONESIGNAL_APP_ID = "%s";\n' "$ONESIGNAL_APP_ID" > push-config.js
+          if [ -n "$PUSH_WORKER_URL" ]; then
+            printf '// Auto-updated by GitHub Actions from the PUSH_WORKER_URL repository secret.\nwindow.PUSH_WORKER_URL = "%s";\n' "$PUSH_WORKER_URL" > push-config.js
           fi
 
       - name: Commit and push changes
@@ -64,8 +64,8 @@ jobs:
       - name: Send daily notification
         if: steps.publish.outputs.published == 'true' || github.event_name == 'workflow_dispatch'
         env:
-          ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
-          ONESIGNAL_REST_API_KEY: ${{ secrets.ONESIGNAL_REST_API_KEY }}
+          PUSH_WORKER_URL: ${{ secrets.PUSH_WORKER_URL }}
+          PUSH_SEND_SECRET: ${{ secrets.PUSH_SEND_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |

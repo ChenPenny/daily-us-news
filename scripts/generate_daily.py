@@ -848,48 +848,44 @@ def parse_lesson_summary(date_str: str) -> tuple[str, str, list[dict]] | None:
     return headline_en, headline_zh, vocab_items
 
 
-def send_onesignal_notification(date_str: str, headline_en: str, headline_zh: str, vocab_items: list[dict]) -> None:
-    app_id = os.environ.get("ONESIGNAL_APP_ID", "").strip()
-    rest_key = os.environ.get("ONESIGNAL_REST_API_KEY", "").strip()
-    if not app_id or not rest_key:
-        print("[info] OneSignal secrets not set; skipping Web Push.", flush=True)
+def send_worker_push_notification(date_str: str, headline_en: str, headline_zh: str, vocab_items: list[dict]) -> None:
+    worker_url = os.environ.get("PUSH_WORKER_URL", "").strip().rstrip("/")
+    send_secret = os.environ.get("PUSH_SEND_SECRET", "").strip()
+    if not worker_url or not send_secret:
+        print("[info] Cloudflare Worker push secrets not set; skipping Web Push.", flush=True)
         return
 
     lesson_url = f"{SITE_BASE_URL}/{date_str}.html"
     words_preview = ", ".join(v["word"] for v in vocab_items[:5] if v.get("word"))
-    body_lines = [headline_zh or headline_en]
-    if headline_zh and headline_en:
-        body_lines = [headline_zh, headline_en]
+    body_lines = [headline_zh, headline_en] if (headline_zh and headline_en) else [headline_zh or headline_en]
     if words_preview:
         body_lines.append(f"單字：{words_preview}")
 
     payload = json.dumps(
         {
-            "app_id": app_id,
-            "target_channel": "push",
-            "included_segments": ["All"],
-            "headings": {"en": f"📖 每日英文新聞（{date_str}）"},
-            "contents": {"en": "\n".join(body_lines)},
+            "title": f"📖 每日英文新聞（{date_str}）",
+            "body": "\n".join(body_lines),
             "url": lesson_url,
         }
     ).encode("utf-8")
 
     req = urllib.request.Request(
-        "https://api.onesignal.com/notifications",
+        f"{worker_url}/send",
         data=payload,
         headers={
-            "Authorization": f"Key {rest_key}",
+            "Authorization": f"Bearer {send_secret}",
             "Content-Type": "application/json",
+            "User-Agent": "daily-us-news-github-actions",
         },
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             resp_body = resp.read().decode("utf-8", errors="replace")[:300]
-            print(f"[done] Sent OneSignal Web Push: HTTP {resp.status} | {resp_body}", flush=True)
+            print(f"[done] Cloudflare Worker push result: HTTP {resp.status} | {resp_body}", flush=True)
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")[:400]
-        print(f"[warn] OneSignal send failed: HTTP {exc.code} | {body}", file=sys.stderr, flush=True)
+        print(f"[warn] Cloudflare Worker push failed: HTTP {exc.code} | {body}", file=sys.stderr, flush=True)
         raise
 
 
@@ -956,11 +952,11 @@ def send_notifications(date_str: str) -> None:
     if not parsed:
         return
     headline_en, headline_zh, vocab_items = parsed
-    has_onesignal = bool(os.environ.get("ONESIGNAL_APP_ID", "").strip() and os.environ.get("ONESIGNAL_REST_API_KEY", "").strip())
+    has_worker = bool(os.environ.get("PUSH_WORKER_URL", "").strip() and os.environ.get("PUSH_SEND_SECRET", "").strip())
     has_telegram = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() and os.environ.get("TELEGRAM_CHAT_ID", "").strip())
-    if has_onesignal or has_telegram:
+    if has_worker or has_telegram:
         wait_for_live_url(f"{SITE_BASE_URL}/{date_str}.html")
-    send_onesignal_notification(date_str, headline_en, headline_zh, vocab_items)
+    send_worker_push_notification(date_str, headline_en, headline_zh, vocab_items)
     send_telegram_notification(date_str, headline_en, headline_zh, vocab_items)
 
 

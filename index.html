@@ -209,8 +209,8 @@
       applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
     });
 
-    // OneSignal Web Push (iOS 16.4+ Home Screen PWA & desktop browsers)
-    const appId = (window.ONESIGNAL_APP_ID || "").trim();
+    // Self-hosted Web Push via Cloudflare Workers + KV (iOS 16.4+ Home Screen PWA & desktop)
+    const workerUrl = (window.PUSH_WORKER_URL || "").trim().replace(/\/+$/, "");
     const pushBtn = document.getElementById("pushToggle");
     const pushTip = document.getElementById("pushTip");
     const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
@@ -231,52 +231,70 @@
       }
     }
 
-    if (appId) {
-      pushBtn.style.display = "inline-flex";
-      const s = document.createElement("script");
-      s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
-      s.defer = true;
-      document.head.appendChild(s);
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const raw = atob(base64);
+      const out = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+      return out;
+    }
 
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      let osInstance = null;
-      window.OneSignalDeferred.push(async function (OneSignal) {
-        osInstance = OneSignal;
-        await OneSignal.init({
-          appId: appId,
-          serviceWorkerPath: "daily-us-news/OneSignalSDKWorker.js",
-          serviceWorkerParam: { scope: "/daily-us-news/" },
-        });
-        setPushUI(Boolean(OneSignal.User.PushSubscription.optedIn));
-        OneSignal.User.PushSubscription.addEventListener("change", (event) => {
-          setPushUI(Boolean(event.current && event.current.optedIn));
-        });
-      });
+    if (workerUrl) {
+      pushBtn.style.display = "inline-flex";
+      let swReg = null;
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js", { scope: "/daily-us-news/" }).then(async (reg) => {
+          swReg = reg;
+          if ("pushManager" in reg) {
+            const sub = await reg.pushManager.getSubscription();
+            setPushUI(Boolean(sub));
+          }
+        }).catch(() => {});
+      }
 
       pushBtn.addEventListener("click", async () => {
         if (isIOS && !isStandalone) {
           showTip("iPhone / iPad 接收推播需先加入主畫面：請點 Safari 下方「分享」→「加入主畫面」，再從桌面開啟「每日英文」圖示後點此開啟通知！");
           return;
         }
-        if (!osInstance) {
-          showTip("推播元件載入中，請稍後 2 秒再點一次。");
+        if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+          showTip("此瀏覽器目前不支援 Web Push 通知。iPhone 請使用 iOS 16.4 以上並從主畫面開啟。");
           return;
         }
         try {
-          if (osInstance.User.PushSubscription.optedIn) {
+          if (!swReg) {
+            swReg = await navigator.serviceWorker.register("sw.js", { scope: "/daily-us-news/" });
+          }
+          await navigator.serviceWorker.ready;
+          const existing = await swReg.pushManager.getSubscription();
+          if (existing) {
             showTip("你已經訂閱每日推播通知囉！每天早上 8:00 上架新新聞時會自動通知你。");
+            setPushUI(true);
             return;
           }
-          const perm = await osInstance.Notifications.requestPermission();
-          if (perm) {
-            await osInstance.User.PushSubscription.optIn();
-            setPushUI(true);
-            showTip("✅ 訂閱成功！每天早上 8:00 上架新課程時會發送通知給你。");
-          } else {
+          const perm = await Notification.requestPermission();
+          if (perm !== "granted") {
             showTip("尚未允許通知權限。若先前按了不允許，請到手機「設定 → 通知 → 每日英文」開啟允許通知。");
+            return;
           }
+          const keyRes = await fetch(`${workerUrl}/vapid-public-key`);
+          if (!keyRes.ok) throw new Error("無法取得推播金鑰");
+          const { publicKey } = await keyRes.json();
+          const sub = await swReg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+          });
+          const saveRes = await fetch(`${workerUrl}/subscribe`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(sub.toJSON()),
+          });
+          if (!saveRes.ok) throw new Error("儲存訂閱失敗");
+          setPushUI(true);
+          showTip("✅ 訂閱成功！每天早上 8:00 上架新課程時會發送通知給你。");
         } catch (err) {
-          showTip("開啟通知時發生錯誤，請確認網路連線並重新開啟 App 再試一次。");
+          showTip("開啟通知時發生錯誤：" + (err && err.message ? err.message : "請確認網路連線後再試一次。"));
         }
       });
     }
