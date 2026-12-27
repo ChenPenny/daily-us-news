@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026-12-27 | 每日美國新聞英文學習</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-alt: #eef2f8;
+      --text: #1b2434;
+      --text-muted: #5a677e;
+      --border: #dde4ef;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #e8f0fe;
+      --success: #15803d;
+      --success-bg: #e7f6ec;
+      --danger: #b91c1c;
+      --danger-bg: #fdecec;
+      --accent: #0ea5e9;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #273549;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --primary: #60a5fa;
+      --primary-hover: #93c5fd;
+      --primary-soft: rgba(96, 165, 250, 0.16);
+      --success: #4ade80;
+      --success-bg: rgba(34, 197, 94, 0.16);
+      --danger: #f87171;
+      --danger-bg: rgba(239, 68, 68, 0.16);
+      --accent: #38bdf8;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 18px 64px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+    }
+
+    .back-link:hover { opacity: 0.88; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    [data-theme="dark"] .btn-primary {
+      color: #0f172a;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      color: #fff;
+    }
+
+    [data-theme="dark"] .btn-primary:hover {
+      color: #0f172a;
+    }
+
+    /* Section Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 26px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .meta-badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .badge-neutral {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.45rem, 3vw, 2rem);
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+
+    .zh-headline {
+      margin: 0 0 14px;
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .source-row {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .source-row a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .source-row a:hover { text-decoration: underline; }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Summary */
+    .digest-box {
+      background: var(--surface-alt);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      font-size: 1rem;
+    }
+
+    .bullet-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 12px;
+    }
+
+    .bullet-item {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .bullet-en {
+      margin: 0;
+      font-weight: 500;
+    }
+
+    .bullet-zh {
+      margin: 6px 0 0;
+      font-size: 0.94rem;
+      color: var(--text-muted);
+    }
+
+    .hide-zh .zh-text {
+      display: none;
+    }
+
+    mark.vocab-hl {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    /* Progress bar */
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .progress-bar {
+      width: 120px;
+      height: 8px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--success);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Flashcards */
+    .vocab-grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .flashcard {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--bg);
+      overflow: hidden;
+      transition: border-color 0.2s ease;
+    }
+
+    .flashcard.learned {
+      border-color: var(--success);
+    }
+
+    .flashcard-front, .flashcard-back {
+      padding: 18px 20px;
+      cursor: pointer;
+    }
+
+    .flashcard-front {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .word-main {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .word-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .word-pos {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .word-ipa {
+      font-family: "Lucida Sans Unicode", "Segoe UI", sans-serif;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .flip-hint {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .flashcard-back {
+      display: none;
+      border-top: 1px dashed var(--border);
+      background: var(--surface);
+      cursor: default;
+    }
+
+    .flashcard.flipped .flashcard-back {
+      display: block;
+    }
+
+    .meaning-row {
+      margin-bottom: 12px;
+    }
+
+    .meaning-zh {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+
+    .meaning-en {
+      font-size: 0.94rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .example-box {
+      background: var(--surface-alt);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 10px;
+    }
+
+    .example-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .example-en {
+      margin: 0;
+      font-weight: 500;
+    }
+
+    .example-zh {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .icon-btn {
+      border: none;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover { opacity: 0.85; }
+
+    .learn-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      user-select: none;
+    }
+
+    .flashcard.learned .learn-toggle {
+      background: var(--success-bg);
+      color: var(--success);
+      border-color: var(--success);
+    }
+
+    /* Quiz */
+    .quiz-item {
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--bg);
+      margin-bottom: 16px;
+    }
+
+    .quiz-meta {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .quiz-q {
+      margin: 0 0 14px;
+      font-weight: 700;
+      font-size: 1.02rem;
+    }
+
+    .options {
+      display: grid;
+      gap: 8px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.96rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .option-btn.correct {
+      border-color: var(--success);
+      background: var(--success-bg);
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    .option-btn.wrong {
+      border-color: var(--danger);
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .option-btn:disabled { cursor: default; }
+
+    .explanation {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      background: var(--surface);
+      border-left: 4px solid var(--primary);
+    }
+
+    .explanation.show { display: block; }
+    .explanation.is-correct { border-left-color: var(--success); }
+    .explanation.is-wrong { border-left-color: var(--danger); }
+
+    .score-banner {
+      display: none;
+      margin-top: 18px;
+      padding: 20px;
+      border-radius: 14px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary);
+      text-align: center;
+    }
+
+    .score-banner.show { display: block; }
+    .score-num {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin: 4px 0;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="topbar">
+      <a class="back-link" href="index.html">← 課程總覽（Archive）</a>
+      <button class="btn" id="themeToggle" type="button">🌙 深色模式</button>
+    </nav>
+
+    <!-- News Header -->
+    <header class="card">
+      <div class="meta-badges">
+        <span class="badge">2026-12-27</span>
+        <span class="badge badge-neutral">U.S. News · Weather & Travel</span>
+        <span class="badge badge-neutral">B2–C1 English</span>
+      </div>
+      <h1>Winter Storms Disrupt Post-Christmas U.S. Travel as Nor'easter Threatens East Coast</h1>
+      <p class="zh-headline">冬季風暴擾亂美國聖誕節後交通，東北風暴持續威脅東岸</p>
+      <div class="source-row">
+        <span>來源：綜合 AP News、TIME、The Guardian 報導（2026-12-27）</span>
+        <a href="https://apnews.com" target="_blank" rel="noopener noreferrer">前往 AP News ↗</a>
+        <button class="icon-btn" id="speakDigestBtn" type="button">🔊 朗讀英文摘要</button>
+      </div>
+    </header>
+
+    <!-- Summary Section -->
+    <section class="card" id="summarySection">
+      <div class="section-header">
+        <h2>📰 新聞重點摘要（Key Summary）</h2>
+        <button class="btn" id="toggleZhBtn" type="button">🙈 隱藏中文翻譯</button>
+      </div>
+
+      <div class="digest-box" id="digestEn">
+        Powerful back-to-back winter storms have <mark class="vocab-hl">disrupted</mark> post-Christmas holiday travel across the United States during one of the busiest travel weeks in decades. Thousands of flights were delayed or canceled at major hubs such as New York, Boston, and Chicago, while high winds and heavy rain caused widespread power <mark class="vocab-hl">outages</mark> affecting up to 240,000 homes and businesses—especially in Maine. As temperatures <mark class="vocab-hl">plummet</mark> behind a cold front, forecasters warn that a rapidly strengthening coastal nor'easter could bring more <mark class="vocab-hl">hazardous</mark> travel conditions and <mark class="vocab-hl">cascading</mark> flight delays along the East Coast through Tuesday.
+      </div>
+      <p class="bullet-zh zh-text" style="margin: -10px 0 18px 4px;">
+        接連來襲的強烈冬季風暴，在數十年來最繁忙的假期旅遊週之一擾亂了全美聖誕節後的交通。紐約、波士頓與芝加哥等主要樞紐有數千班次延誤或取消，強風與暴雨也導致多達 24 萬戶家庭與企業停電（尤以緬因州最為嚴重）。隨著冷鋒過境、氣溫驟降，氣象預報員警告，迅速增強的沿岸東北風暴（nor'easter）可能在週二前持續為東岸帶來更危險的交通狀況與連鎖性的班機延誤。
+      </p>
+
+      <ul class="bullet-list" id="summaryBullets"></ul>
+    </section>
+
+    <!-- Vocabulary Section -->
+    <section class="card">
+      <div class="section-header">
+        <h2>📚 五個必學單字卡（Vocabulary Flashcards）</h2>
+        <div class="progress-wrap">
+          <span id="learnedText">已學會 0 / 5</span>
+          <div class="progress-bar"><div class="progress-fill" id="learnedBar"></div></div>
+        </div>
+      </div>
+      <p style="margin: 0 0 16px; color: var(--text-muted); font-size: 0.93rem;">
+        點擊任一單字卡即可翻面查看解釋與例句；點擊 🔊 可使用瀏覽器語音朗讀美式發音（en-US）。
+      </p>
+      <div class="vocab-grid" id="vocabGrid"></div>
+    </section>
+
+    <!-- Quiz Section -->
+    <section class="card">
+      <div class="section-header">
+        <h2>✍️ 互動隨堂測驗（Comprehension & Vocab Quiz）</h2>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="badge badge-neutral" id="quizProgress">已完成 0 / 8</span>
+          <button class="btn" id="retryQuizBtn" type="button">🔄 重新作答</button>
+        </div>
+      </div>
+      <div id="quizContainer"></div>
+      <div class="score-banner" id="scoreBanner">
+        <div style="font-weight:700;">測驗完成！</div>
+        <div class="score-num" id="scoreText">0 / 8</div>
+        <div id="scoreMsg" style="color: var(--text-muted); margin-bottom: 12px;"></div>
+        <button class="btn btn-primary" id="retryQuizBtnBottom" type="button">再挑戰一次</button>
+      </div>
+    </section>
+
+    <footer>
+      每日美國新聞英文學習 · Daily US News English Learning App · 離線單檔互動版
+    </footer>
+  </div>
+
+  <script>
+    const LESSON_KEY = "daily-us-news-2026-12-27";
+
+    const BULLETS = [
+      {
+        en: "Thousands of holiday flights were delayed or canceled nationwide, with Northeast hubs like JFK, LaGuardia, Newark, and Boston facing FAA ground delays and stops.",
+        zh: "全美數千架假期班機延誤或取消，東北部主要機場如甘迺迪（JFK）、拉瓜地亞（LGA）、紐華克（EWR）與波士頓皆面臨美國聯邦航空總署（FAA）的地面延誤或停飛管制。"
+      },
+      {
+        en: "Back-to-back storms cut electricity to as many as 240,000 homes and businesses, with Maine suffering more than 100,000 outages due to high winds and fallen trees.",
+        zh: "接連的風暴造成多達 24 萬戶家庭與企業停電，其中緬因州因強風與倒樹而有超過 10 萬戶斷電。"
+      },
+      {
+        en: "Extreme weather hit both coasts: heavy Christmas Eve rain and flooding struck the Northeast, lake-effect snow blanketed western New York, and the Pacific Northwest dealt with earlier snow and ice.",
+        zh: "極端天氣同時襲擊美國東西岸：東北部遭遇創紀錄的平安夜降雨與淹水、紐約州西部降下湖效應大雪，太平洋西北地區則面臨較早前的降雪與結冰。"
+      },
+      {
+        en: "A rapidly strengthening nor'easter is forecast to peak from Sunday night through Tuesday, bringing 40–65 mph wind gusts and heavy interior snow during the return-travel rush.",
+        zh: "預報指出，一股迅速增強的東北風暴將在週日晚間至週二達到高峰，於返程交通尖峰期帶來每小時 40 至 65 英里的強陣風與內陸大雪。"
+      },
+      {
+        en: "Airlines have issued travel waivers, and officials urge flyers to monitor airline apps, track inbound aircraft, and check FAA advisories before heading to the airport.",
+        zh: "各大航空公司已發布免手續費改票豁免措施，相關單位呼籲旅客在前往機場前持續關注航空 App、追蹤前序航班動態並查看 FAA 公告。"
+      }
+    ];
+
+    const VOCAB = [
+      {
+        word: "disrupt",
+        pos: "v.",
+        ipa: "/dɪsˈrʌpt/",
+        zh: "擾亂、使中斷",
+        enDef: "To interrupt an event, activity, or process by causing a disturbance or problem.",
+        newsEx: "Back-to-back winter storms disrupted post-Christmas travel across the United States.",
+        newsExZh: "接連來襲的冬季風暴擾亂了全美聖誕節後的交通。",
+        dailyEx: "Please turn off your phone notifications so they don't disrupt the meeting.",
+        dailyExZh: "請關閉手機通知，以免干擾會議進行。"
+      },
+      {
+        word: "hazardous",
+        pos: "adj.",
+        ipa: "/ˈhæz.ər.dəs/",
+        zh: "危險的、有危害的",
+        enDef: "Involving risk or danger, especially to health, safety, or travel.",
+        newsEx: "Forecasters warned of hazardous driving conditions as rain turned quickly into ice.",
+        newsExZh: "隨著降雨迅速結冰，氣象預報員警告道路行駛條件將變得非常危險。",
+        dailyEx: "Workers must wear protective gear when handling hazardous chemicals.",
+        dailyExZh: "工作人員在處理危險化學物質時必須穿戴防護裝備。"
+      },
+      {
+        word: "cascading",
+        pos: "adj.",
+        ipa: "/kæˈskeɪ.dɪŋ/",
+        zh: "連鎖的、接二連三發生的",
+        enDef: "Occurring in a sequence where each event triggers or worsens the next.",
+        newsEx: "A ground stop at one major hub can cause cascading flight delays across the entire country.",
+        newsExZh: "單一主要樞紐機場的地面停飛可能引發全國範圍的連鎖班機延誤。",
+        dailyEx: "One missed deadline led to cascading problems for the whole product launch.",
+        dailyExZh: "錯過一個截止期限導致整個產品上市計畫出現一連串問題。"
+      },
+      {
+        word: "outage",
+        pos: "n.",
+        ipa: "/ˈaʊ.tɪdʒ/",
+        zh: "斷電、停電；服務中斷",
+        enDef: "A period when a power supply or other essential service is not available or not working.",
+        newsEx: "High winds and fallen trees triggered widespread power outages across Maine.",
+        newsExZh: "強風與倒塌的樹木在緬因州各地引發大規模停電。",
+        dailyEx: "We had to work from a café yesterday because of a sudden internet outage at home.",
+        dailyExZh: "因為家裡昨天突然斷網，我們只好去咖啡廳工作。"
+      },
+      {
+        word: "plummet",
+        pos: "v.",
+        ipa: "/ˈplʌm.ɪt/",
+        zh: "驟降、猛跌、急劇下降",
+        enDef: "To fall or drop suddenly and steeply in value, amount, or temperature.",
+        newsEx: "After the heavy rain, a cold front moved in and caused temperatures to plummet rapidly.",
+        newsExZh: "大雨過後冷鋒過境，導致氣溫急劇驟降。",
+        dailyEx: "The company's stock price plummeted after it reported lower-than-expected sales.",
+        dailyExZh: "在公布低於預期的銷售額後，該公司的股價大幅重挫。"
+      }
+    ];
+
+    const QUIZ = [
+      {
+        type: "閱讀理解 Reading",
+        q: "According to the news summary, why was the late-December storm impact especially severe for travelers?",
+        options: [
+          "All U.S. airlines permanently canceled their East Coast routes.",
+          "It struck during one of the busiest post-Christmas holiday travel weeks in decades.",
+          "It only affected small regional airports in the southern states.",
+          "Air traffic control systems were replaced overnight."
+        ],
+        answer: 1,
+        explanation: "正確答案是 B。新聞指出這場風暴正好發生在數十年來最繁忙的聖誕節後旅遊週之一（one of the busiest travel weeks in decades），因此衝擊格外嚴重。"
+      },
+      {
+        type: "閱讀理解 Reading",
+        q: "Which state suffered more than 100,000 power outages due to high winds and fallen trees?",
+        options: ["California", "Texas", "Maine", "Florida"],
+        answer: 2,
+        explanation: "正確答案是 C。摘要明確提到緬因州（Maine）因強風與倒樹造成超過 10 萬戶停電，佔全美多達 24 萬戶停電的很大比例。"
+      },
+      {
+        type: "閱讀理解 Reading",
+        q: "What have airlines done to help affected passengers ahead of the peak storm window?",
+        options: [
+          "Issued travel waivers allowing flexible flight changes.",
+          "Guaranteed full cash refunds plus free hotel stays for all flyers.",
+          "Closed all Northeast airports until next month.",
+          "Switched all domestic flights to overnight trains."
+        ],
+        answer: 0,
+        explanation: "正確答案是 A。各大航空公司已發布旅遊豁免措施（travel waivers），讓旅客可以彈性更改航班時間，以避開風暴最強的時段。"
+      },
+      {
+        type: "單字測驗 Vocabulary",
+        q: "Fill in the blank: Heavy fog near the harbor could ______ ferry schedules all morning.",
+        options: ["disrupt", "plummet", "outage", "issue"],
+        answer: 0,
+        explanation: "正確答案是 A（disrupt，擾亂、中斷）。句意為「港口附近的濃霧可能會在整個上午擾亂渡輪班次。」此處需要動詞原形搭配情態動詞 could。"
+      },
+      {
+        type: "單字測驗 Vocabulary",
+        q: "Which word best describes icy mountain roads with very low visibility?",
+        options: ["flexible", "hazardous", "cumulative", "domestic"],
+        answer: 1,
+        explanation: "正確答案是 B（hazardous，危險的）。結冰且能見度極低的山路屬於 hazardous driving conditions（危險的行車條件）。"
+      },
+      {
+        type: "單字測驗 Vocabulary",
+        q: "What does the adjective 'cascading' mean in 'cascading flight delays'?",
+        options: [
+          "Delayed only once for a short time",
+          "Completely free of charge",
+          "Setting off a chain reaction where one delay causes many more",
+          "Happening exclusively during the summer"
+        ],
+        answer: 2,
+        explanation: "正確答案是 C。「cascading」指連鎖、接二連三發生的。單一樞紐機場延誤會引發後續更多航班連環延誤，正是 cascading flight delays。"
+      },
+      {
+        type: "單字測驗 Vocabulary",
+        q: "Fill in the blank: After the transformer exploded, the neighborhood experienced a six-hour power ______.",
+        options: ["plummet", "disrupt", "outage", "gust"],
+        answer: 2,
+        explanation: "正確答案是 C（outage，停電、供應中斷）。「power outage」是新聞中非常常見的固定搭配詞，意思是「停電」。"
+      },
+      {
+        type: "單字測驗 Vocabulary",
+        q: "Fill in the blank: Temperatures are expected to ______ from 18°C to near freezing overnight.",
+        options: ["disrupt", "plummet", "peak", "monitor"],
+        answer: 1,
+        explanation: "正確答案是 B（plummet，驟降）。氣溫在一夜之間從攝氏 18 度急降到接近冰點，用 plummet 最能表達「急劇下降」的幅度。"
+      }
+    ];
+
+    // Theme
+    const themeToggle = document.getElementById("themeToggle");
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      themeToggle.textContent = theme === "dark" ? "☀️ 淺色模式" : "🌙 深色模式";
+      localStorage.setItem("daily-us-news-theme", theme);
+    }
+    const savedTheme = localStorage.getItem("daily-us-news-theme") ||
+      (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    applyTheme(savedTheme);
+    themeToggle.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next);
+    });
+
+    // Speech helper
+    function speak(text) {
+      if (!("speechSynthesis" in window)) {
+        alert("此瀏覽器不支援語音朗讀功能。");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-US";
+      utter.rate = 0.94;
+      window.speechSynthesis.speak(utter);
+    }
+
+    document.getElementById("speakDigestBtn").addEventListener("click", () => {
+      speak(document.getElementById("digestEn").innerText);
+    });
+
+    // Toggle Chinese translations
+    const summarySection = document.getElementById("summarySection");
+    const toggleZhBtn = document.getElementById("toggleZhBtn");
+    toggleZhBtn.addEventListener("click", () => {
+      const hidden = summarySection.classList.toggle("hide-zh");
+      toggleZhBtn.textContent = hidden ? "👁️ 顯示中文翻譯" : "🙈 隱藏中文翻譯";
+    });
+
+    // Render bullets
+    const bulletsEl = document.getElementById("summaryBullets");
+    BULLETS.forEach((b) => {
+      const li = document.createElement("li");
+      li.className = "bullet-item";
+      li.innerHTML = `<p class="bullet-en">${b.en}</p><p class="bullet-zh zh-text">${b.zh}</p>`;
+      bulletsEl.appendChild(li);
+    });
+
+    // Learned state
+    let learnedSet = new Set(JSON.parse(localStorage.getItem(LESSON_KEY + "-learned") || "[]"));
+    function saveLearned() {
+      localStorage.setItem(LESSON_KEY + "-learned", JSON.stringify([...learnedSet]));
+      updateLearnedUI();
+    }
+    function updateLearnedUI() {
+      const count = learnedSet.size;
+      document.getElementById("learnedText").textContent = `已學會 ${count} / ${VOCAB.length}`;
+      document.getElementById("learnedBar").style.width = `${(count / VOCAB.length) * 100}%`;
+    }
+
+    // Render flashcards
+    const vocabGrid = document.getElementById("vocabGrid");
+    VOCAB.forEach((v) => {
+      const card = document.createElement("div");
+      card.className = "flashcard" + (learnedSet.has(v.word) ? " learned" : "");
+      card.innerHTML = `
+        <div class="flashcard-front" role="button" tabindex="0" aria-expanded="false">
+          <div>
+            <div class="word-main">
+              <span class="word-title">${v.word}</span>
+              <span class="word-pos">${v.pos}</span>
+              <span class="word-ipa">${v.ipa}</span>
+            </div>
+            <div class="flip-hint">點擊展開中文解釋與例句</div>
+          </div>
+          <div class="card-actions">
+            <button class="icon-btn speak-word-btn" type="button">🔊 發音</button>
+            <label class="learn-toggle">
+              <input type="checkbox" ${learnedSet.has(v.word) ? "checked" : ""} />
+              已學會
+            </label>
+          </div>
+        </div>
+        <div class="flashcard-back">
+          <div class="meaning-row">
+            <p class="meaning-zh">${v.zh}</p>
+            <p class="meaning-en">${v.enDef}</p>
+          </div>
+          <div class="example-box">
+            <div class="example-label">
+              <span>News Example · 新聞情境例句</span>
+              <button class="icon-btn speak-news-btn" type="button">🔊</button>
+            </div>
+            <p class="example-en">${v.newsEx}</p>
+            <p class="example-zh">${v.newsExZh}</p>
+          </div>
+          <div class="example-box">
+            <div class="example-label">
+              <span>Daily Example · 日常生活例句</span>
+              <button class="icon-btn speak-daily-btn" type="button">🔊</button>
+            </div>
+            <p class="example-en">${v.dailyEx}</p>
+            <p class="example-zh">${v.dailyExZh}</p>
+          </div>
+        </div>
+      `;
+
+      const front = card.querySelector(".flashcard-front");
+      const toggleFlip = () => {
+        const isFlipped = card.classList.toggle("flipped");
+        front.setAttribute("aria-expanded", String(isFlipped));
+        front.querySelector(".flip-hint").textContent = isFlipped ? "點擊收合卡片" : "點擊展開中文解釋與例句";
+      };
+      front.addEventListener("click", (e) => {
+        if (e.target.closest(".card-actions")) return;
+        toggleFlip();
+      });
+      front.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          if (e.target.closest(".card-actions")) return;
+          e.preventDefault();
+          toggleFlip();
+        }
+      });
+
+      card.querySelector(".speak-word-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        speak(v.word);
+      });
+      card.querySelector(".speak-news-btn").addEventListener("click", () => speak(v.newsEx));
+      card.querySelector(".speak-daily-btn").addEventListener("click", () => speak(v.dailyEx));
+
+      const checkbox = card.querySelector("input[type='checkbox']");
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) {
+          learnedSet.add(v.word);
+          card.classList.add("learned");
+        } else {
+          learnedSet.delete(v.word);
+          card.classList.remove("learned");
+        }
+        saveLearned();
+      });
+
+      vocabGrid.appendChild(card);
+    });
+    updateLearnedUI();
+
+    // Quiz
+    const quizContainer = document.getElementById("quizContainer");
+    const quizProgress = document.getElementById("quizProgress");
+    const scoreBanner = document.getElementById("scoreBanner");
+    const scoreText = document.getElementById("scoreText");
+    const scoreMsg = document.getElementById("scoreMsg");
+    let answeredCount = 0;
+    let correctCount = 0;
+
+    function renderQuiz() {
+      answeredCount = 0;
+      correctCount = 0;
+      quizContainer.innerHTML = "";
+      scoreBanner.classList.remove("show");
+      quizProgress.textContent = `已完成 0 / ${QUIZ.length}`;
+
+      QUIZ.forEach((item, idx) => {
+        const box = document.createElement("div");
+        box.className = "quiz-item";
+        box.innerHTML = `
+          <div class="quiz-meta">Q${idx + 1} · ${item.type}</div>
+          <p class="quiz-q">${item.q}</p>
+          <div class="options"></div>
+          <div class="explanation"></div>
+        `;
+        const optsEl = box.querySelector(".options");
+        const expEl = box.querySelector(".explanation");
+        const letters = ["A", "B", "C", "D"];
+
+        item.options.forEach((optText, optIdx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "option-btn";
+          btn.textContent = `${letters[optIdx]}. ${optText}`;
+          btn.addEventListener("click", () => {
+            const allBtns = optsEl.querySelectorAll(".option-btn");
+            allBtns.forEach((b) => (b.disabled = true));
+            const isCorrect = optIdx === item.answer;
+            if (isCorrect) {
+              btn.classList.add("correct");
+              correctCount++;
+              expEl.className = "explanation show is-correct";
+              expEl.innerHTML = `<strong>✅ 答對了！</strong> ${item.explanation}`;
+            } else {
+              btn.classList.add("wrong");
+              allBtns[item.answer].classList.add("correct");
+              expEl.className = "explanation show is-wrong";
+              expEl.innerHTML = `<strong>❌ 答錯了。</strong> ${item.explanation}`;
+            }
+            answeredCount++;
+            quizProgress.textContent = `已完成 ${answeredCount} / ${QUIZ.length}`;
+            if (answeredCount === QUIZ.length) {
+              const pct = Math.round((correctCount / QUIZ.length) * 100);
+              scoreText.textContent = `${correctCount} / ${QUIZ.length} (${pct}%)`;
+              if (pct === 100) scoreMsg.textContent = "太強了！滿分通關，新聞理解與單字都完全掌握！";
+              else if (pct >= 75) scoreMsg.textContent = "表現很棒！可以再翻一下答錯的單字加深印象。";
+              else scoreMsg.textContent = "不錯的開始！建議重新瀏覽摘要與單字卡後再挑戰一次。";
+              scoreBanner.classList.add("show");
+            }
+          });
+          optsEl.appendChild(btn);
+        });
+
+        quizContainer.appendChild(box);
+      });
+    }
+
+    document.getElementById("retryQuizBtn").addEventListener("click", renderQuiz);
+    document.getElementById("retryQuizBtnBottom").addEventListener("click", () => {
+      renderQuiz();
+      quizContainer.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    renderQuiz();
+  </script>
+</body>
+</html>

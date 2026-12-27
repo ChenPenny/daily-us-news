@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>每日美國新聞英文學習 — 課程總覽</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --text: #1b2434;
+      --text-muted: #5a677e;
+      --border: #dde4ef;
+      --primary: #2563eb;
+      --primary-soft: #e8f0fe;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --primary: #60a5fa;
+      --primary-soft: rgba(96, 165, 250, 0.16);
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 32px 18px 64px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.96rem;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lesson-list {
+      display: grid;
+      gap: 14px;
+    }
+
+    .lesson-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .lesson-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+    }
+
+    .date-badge {
+      display: inline-block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .lesson-en {
+      margin: 0 0 4px;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .lesson-zh {
+      margin: 0;
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🇺🇸 每日美國新聞英文學習</h1>
+        <p class="subtitle">每天一則美國新聞、雙語重點摘要、5 個發音單字卡與互動測驗（最新課程在最上方）。</p>
+      </div>
+      <button class="btn" id="themeToggle" type="button">🌙 深色模式</button>
+    </header>
+
+    <main class="lesson-list">
+      <!-- New daily entries are prepended here -->
+      <a class="lesson-card" href="2026-12-27.html">
+        <span class="date-badge">2026-12-27</span>
+        <h2 class="lesson-en">Winter Storms Disrupt Post-Christmas U.S. Travel as Nor'easter Threatens East Coast</h2>
+        <p class="lesson-zh">冬季風暴擾亂美國聖誕節後交通，東北風暴持續威脅東岸</p>
+      </a>
+    </main>
+  </div>
+
+  <script>
+    const themeToggle = document.getElementById("themeToggle");
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      themeToggle.textContent = theme === "dark" ? "☀️ 淺色模式" : "🌙 深色模式";
+      localStorage.setItem("daily-us-news-theme", theme);
+    }
+    const savedTheme = localStorage.getItem("daily-us-news-theme") ||
+      (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    applyTheme(savedTheme);
+    themeToggle.addEventListener("click", () => {
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    });
+  </script>
+</body>
+</html>
