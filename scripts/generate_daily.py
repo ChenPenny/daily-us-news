@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -810,12 +811,110 @@ def update_index(date_str: str, headline_en: str, headline_zh: str) -> None:
     INDEX_PATH.write_text(content, encoding="utf-8")
 
 
+SITE_BASE_URL = "https://chenpenny.github.io/daily-us-news"
+
+
+def wait_for_live_url(url: str, max_wait: int = 120) -> None:
+    """Wait briefly for GitHub Pages to serve the new lesson so taps don't hit 404."""
+    deadline = time.time() + max_wait
+    while time.time() < deadline:
+        try:
+            req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "daily-us-news-bot"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                if resp.status == 200:
+                    return
+        except Exception:
+            pass
+        time.sleep(10)
+
+
+def send_telegram_notification(date_str: str) -> None:
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    raw_chat_ids = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not raw_chat_ids:
+        print("[info] Telegram secrets not set; skipping notification.", flush=True)
+        return
+
+    page_path = ROOT / f"{date_str}.html"
+    if not page_path.exists():
+        print(f"[warn] {page_path.name} not found; skipping Telegram notification.", flush=True)
+        return
+
+    page = page_path.read_text(encoding="utf-8")
+    h1_m = re.search(r"<h1>(.*?)</h1>", page, flags=re.S)
+    zh_m = re.search(r'<p class="zh-headline">(.*?)</p>', page, flags=re.S)
+    vocab_m = re.search(r"const VOCAB = (\[.*?\]);", page, flags=re.S)
+
+    headline_en = strip_html(h1_m.group(1)) if h1_m else f"Daily Lesson {date_str}"
+    headline_zh = strip_html(zh_m.group(1)) if zh_m else ""
+    vocab_lines = []
+    if vocab_m:
+        try:
+            vocab_items = json.loads(vocab_m.group(1).replace("<\\/", "</"))
+            for v in vocab_items[:5]:
+                vocab_lines.append(f"• <b>{html.escape(v['word'])}</b> ({html.escape(v.get('pos', ''))}) — {html.escape(v.get('zh', ''))}")
+        except Exception as exc:
+            print(f"[warn] Could not parse vocab for Telegram: {exc}", file=sys.stderr, flush=True)
+
+    lesson_url = f"{SITE_BASE_URL}/{date_str}.html"
+    wait_for_live_url(lesson_url)
+
+    parts = [
+        f"📖 <b>每日英文新聞（{date_str}）</b>",
+        "",
+        f"<b>{html.escape(headline_en)}</b>",
+    ]
+    if headline_zh:
+        parts.append(html.escape(headline_zh))
+    if vocab_lines:
+        parts.append("")
+        parts.append("📚 今日 5 個單字：")
+        parts.extend(vocab_lines)
+    parts.append("")
+    parts.append(f'👉 <a href="{lesson_url}">點此開始學習與測驗</a>')
+    parts.append(f'🗂 <a href="{SITE_BASE_URL}/">課程總覽</a>')
+    message = "\n".join(parts)
+
+    chat_ids = [c.strip() for c in raw_chat_ids.split(",") if c.strip()]
+    api_url = f"https://api.telegram.org/bot{token}/sendMessage"
+    for chat_id in chat_ids:
+        payload = json.dumps(
+            {
+                "chat_id": chat_id,
+                "text": message,
+                "parse_mode": "HTML",
+                "disable_web_page_preview": False,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            api_url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                if resp.status == 200:
+                    print(f"[done] Sent Telegram notification to {chat_id}", flush=True)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:300]
+            print(f"[warn] Telegram send failed for {chat_id}: HTTP {exc.code} | {body}", file=sys.stderr, flush=True)
+            raise
+        except Exception as exc:
+            print(f"[warn] Telegram send failed for {chat_id}: {exc}", file=sys.stderr, flush=True)
+            raise
+
+
 def main() -> None:
+    date_str = os.environ.get("LESSON_DATE", "").strip() or dt.datetime.now(TAIPEI).strftime("%Y-%m-%d")
+    if "--notify" in sys.argv[1:]:
+        send_telegram_notification(date_str)
+        return
+
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise SystemExit("ERROR: GEMINI_API_KEY environment variable is not set.")
 
-    date_str = os.environ.get("LESSON_DATE", "").strip() or dt.datetime.now(TAIPEI).strftime("%Y-%m-%d")
     out_path = ROOT / f"{date_str}.html"
     force = os.environ.get("FORCE_REGENERATE", "").strip() == "1"
 
