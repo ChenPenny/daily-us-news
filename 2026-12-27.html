@@ -98,7 +98,7 @@
     .example-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary); display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
     .example-en { margin: 0; font-weight: 500; }
     .example-zh { margin: 4px 0 0; font-size: 0.9rem; color: var(--text-muted); }
-    .icon-btn { border: none; background: var(--primary-soft); color: var(--primary); border-radius: 8px; padding: 5px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+    .icon-btn { border: none; background: var(--primary-soft); color: var(--primary); border-radius: 8px; padding: 5px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
     .icon-btn:hover { opacity: 0.85; }
     .learn-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.86rem; font-weight: 600; cursor: pointer; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); user-select: none; }
     .flashcard.learned .learn-toggle { background: var(--success-bg); color: var(--success); border-color: var(--success); }
@@ -162,7 +162,7 @@
         </div>
       </div>
       <p style="margin: 0 0 16px; color: var(--text-muted); font-size: 0.93rem;">
-        點擊任一單字卡即可翻面查看解釋與例句；點擊 🔊 可使用瀏覽器語音朗讀美式發音（en-US）。
+        點擊任一單字卡即可翻面查看解釋與例句；點擊 🔊 可使用瀏覽器語音朗讀美式發音（en-US，iPhone 請確認未開啟靜音模式）。
       </p>
       <div class="vocab-grid" id="vocabGrid"></div>
     </section>
@@ -204,15 +204,73 @@
     applyTheme(localStorage.getItem("daily-us-news-theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
     themeToggle.addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
 
-    function speak(text) {
-      if (!("speechSynthesis" in window)) { alert("此瀏覽器不支援語音朗讀功能。"); return; }
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
+    let activeUtterance = null;
+    let cachedEnglishVoice = null;
+    let activeSpeakBtn = null;
+    function pickEnglishVoice() {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return cachedEnglishVoice;
+      const enUS = voices.filter((v) => /^en[-_]US$/i.test(v.lang));
+      const anyEn = voices.filter((v) => /^en([-_]|$)/i.test(v.lang));
+      cachedEnglishVoice =
+        enUS.find((v) => /samantha|ava|alex|allison|nicky|aaron/i.test(v.name)) ||
+        enUS.find((v) => v.localService) ||
+        enUS[0] ||
+        anyEn.find((v) => v.localService) ||
+        anyEn[0] ||
+        null;
+      return cachedEnglishVoice;
+    }
+    if ("speechSynthesis" in window) {
+      pickEnglishVoice();
+      if (typeof window.speechSynthesis.addEventListener === "function") {
+        window.speechSynthesis.addEventListener("voiceschanged", pickEnglishVoice);
+      } else {
+        window.speechSynthesis.onvoiceschanged = pickEnglishVoice;
+      }
+    }
+    function resetSpeakBtn() {
+      if (activeSpeakBtn && activeSpeakBtn.dataset.origLabel) {
+        activeSpeakBtn.textContent = activeSpeakBtn.dataset.origLabel;
+      }
+      activeSpeakBtn = null;
+    }
+    function speak(text, btn) {
+      if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+        alert("此瀏覽器不支援語音朗讀功能。");
+        return;
+      }
+      const clean = String(text || "").trim();
+      if (!clean) return;
+      const synth = window.speechSynthesis;
+      if (synth.paused) {
+        try { synth.resume(); } catch (_) {}
+      }
+      if (synth.speaking || synth.pending) {
+        try { synth.cancel(); } catch (_) {}
+      }
+      resetSpeakBtn();
+      const u = new SpeechSynthesisUtterance(clean);
       u.lang = "en-US";
       u.rate = 0.94;
-      window.speechSynthesis.speak(u);
+      u.volume = 1;
+      const voice = pickEnglishVoice();
+      if (voice) u.voice = voice;
+      activeUtterance = u;
+      if (btn) {
+        if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+        activeSpeakBtn = btn;
+        btn.textContent = "⏳";
+      }
+      u.onstart = () => { if (activeSpeakBtn === btn && btn) btn.textContent = "🔊 播放中"; };
+      u.onend = () => { if (activeUtterance === u) { activeUtterance = null; resetSpeakBtn(); } };
+      u.onerror = () => { if (activeUtterance === u) { activeUtterance = null; resetSpeakBtn(); } };
+      synth.speak(u);
+      setTimeout(() => { if (activeUtterance === u && !synth.speaking && !synth.pending) { activeUtterance = null; resetSpeakBtn(); } }, 6000);
     }
-    document.getElementById("speakDigestBtn").addEventListener("click", () => speak(document.getElementById("digestEn").innerText));
+    const speakDigestBtn = document.getElementById("speakDigestBtn");
+    speakDigestBtn.addEventListener("click", () => speak(document.getElementById("digestEn").innerText, speakDigestBtn));
 
     const summarySection = document.getElementById("summarySection");
     const toggleZhBtn = document.getElementById("toggleZhBtn");
@@ -283,9 +341,12 @@
       };
       front.addEventListener("click", (e) => { if (!e.target.closest(".card-actions")) flip(); });
       front.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".card-actions")) { e.preventDefault(); flip(); } });
-      card.querySelector(".speak-word-btn").addEventListener("click", (e) => { e.stopPropagation(); speak(v.word); });
-      card.querySelector(".speak-news-btn").addEventListener("click", () => speak(v.newsEx));
-      card.querySelector(".speak-daily-btn").addEventListener("click", () => speak(v.dailyEx));
+      const speakWordBtn = card.querySelector(".speak-word-btn");
+      const speakNewsBtn = card.querySelector(".speak-news-btn");
+      const speakDailyBtn = card.querySelector(".speak-daily-btn");
+      speakWordBtn.addEventListener("click", (e) => { e.stopPropagation(); speak(v.word, speakWordBtn); });
+      speakNewsBtn.addEventListener("click", () => speak(v.newsEx, speakNewsBtn));
+      speakDailyBtn.addEventListener("click", () => speak(v.dailyEx, speakDailyBtn));
       const cb = card.querySelector("input[type='checkbox']");
       cb.addEventListener("change", () => {
         if (cb.checked) { learnedSet.add(v.word); card.classList.add("learned"); }
