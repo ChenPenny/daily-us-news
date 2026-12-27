@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""Fetch one recent U.S. news story via RSS, generate an interactive English
+learning page with the Gemini API, and update index.html (stdlib only)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import html
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent.parent
+INDEX_PATH = ROOT / "index.html"
+ANCHOR = "<!-- New daily entries are prepended here -->"
+TAIPEI = ZoneInfo("Asia/Taipei")
+
+RSS_FEEDS = [
+    ("NPR News", "https://feeds.npr.org/1001/rss.xml"),
+    ("BBC News (US & Canada)", "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml"),
+    ("The New York Times (U.S.)", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"),
+]
+
+MODELS_TO_TRY = [
+    os.environ.get("GEMINI_MODEL", "").strip(),
+    "gemini-flash-latest",
+    "gemini-2.5-flash",
+]
+MODELS_TO_TRY = [m for m in dict.fromkeys(MODELS_TO_TRY) if m]
+
+
+def strip_html(text: str) -> str:
+    text = html.unescape(text or "")
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def fetch_url(url: str, timeout: int = 20) -> bytes:
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0 (daily-us-news-english-bot)"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def existing_headlines() -> set[str]:
+    if not INDEX_PATH.exists():
+        return set()
+    content = INDEX_PATH.read_text(encoding="utf-8")
+    matches = re.findall(r'<h2 class="lesson-en">(.*?)</h2>', content, flags=re.S)
+    return {strip_html(m).lower() for m in matches}
+
+
+def pick_news_item(seen_titles: set[str]) -> dict[str, str]:
+    candidates: list[dict[str, str]] = []
+    for source_name, feed_url in RSS_FEEDS:
+        try:
+            raw = fetch_url(feed_url)
+            root = ET.fromstring(raw)
+        except Exception as exc:
+            print(f"[warn] Failed to fetch {source_name}: {exc}", file=sys.stderr)
+            continue
+
+        for item in root.findall(".//item")[:10]:
+            title = strip_html(item.findtext("title") or "")
+            desc = strip_html(item.findtext("description") or "")
+            link = (item.findtext("link") or "").strip()
+            pub_date = strip_html(item.findtext("pubDate") or "")
+            if not title or not link or len(desc) < 40:
+                continue
+            if title.lower() in seen_titles:
+                continue
+            # Prefer clearly U.S.-relevant items from NPR
+            if source_name == "NPR News" and not re.search(
+                r"\b(U\.S\.|US|America|American|Congress|Senate|House|White House|Trump|Biden|Supreme Court|FBI|FAA|NASA|Fed|economy|states?|New York|California|Texas|Florida|Washington|Chicago|Boston)\b",
+                f"{title} {desc}",
+                flags=re.I,
+            ):
+                continue
+            candidates.append(
+                {
+                    "source": source_name,
+                    "title": title,
+                    "description": desc,
+                    "link": link,
+                    "pub_date": pub_date,
+                }
+            )
+            if len(candidates) >= 8:
+                break
+        if candidates:
+            break
+
+    if not candidates:
+        raise RuntimeError("Could not find any fresh U.S. news item from RSS feeds.")
+    return candidates[0]
+
+
+def call_gemini(api_key: str, prompt: str) -> dict:
+    payload = json.dumps(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.4,
+                "responseMimeType": "application/json",
+            },
+        }
+    ).encode("utf-8")
+
+    last_err: Exception | None = None
+    for model in MODELS_TO_TRY:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            text = body["candidates"][0]["content"]["parts"][0]["text"]
+            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+            print(f"[info] Generated lesson using model: {model}")
+            return json.loads(text)
+        except Exception as exc:
+            last_err = exc
+            print(f"[warn] Model {model} failed: {exc}", file=sys.stderr)
+
+    raise RuntimeError(f"All Gemini API models failed. Last error: {last_err}")
+
+
+def build_prompt(item: dict[str, str], date_str: str) -> str:
+    return f"""
+You are an expert English teacher creating a daily U.S. news English lesson for Traditional Chinese (繁體中文) learners (B2–C1 level).
+
+Use ONLY the facts provided in this news item (do NOT fabricate quotes, statistics, or events not supported by the headline/description; keep the summary faithful and accurate):
+- Date: {date_str}
+- Source: {item["source"]}
+- Published: {item["pub_date"]}
+- Headline: {item["title"]}
+- Summary/Description: {item["description"]}
+- URL: {item["link"]}
+
+Return ONLY valid JSON with this exact schema:
+{{
+  "headline_en": "Original or clean English headline",
+  "headline_zh": "Natural Traditional Chinese translation of the headline",
+  "category": "Short English label, e.g. U.S. News · Politics / Economy / Tech / Weather",
+  "digest_en": "One concise, clear English paragraph (4-5 sentences) summarizing the story accurately, naturally incorporating all 5 target vocabulary words (exact base or inflected forms).",
+  "digest_zh": "Natural Traditional Chinese translation of digest_en.",
+  "bullets": [
+    {{"en": "Key point 1 in English", "zh": "重點 1 繁體中文"}},
+    {{"en": "Key point 2 in English", "zh": "重點 2 繁體中文"}},
+    {{"en": "Key point 3 in English", "zh": "重點 3 繁體中文"}},
+    {{"en": "Key point 4 in English", "zh": "重點 4 繁體中文"}}
+  ],
+  "vocab": [
+    {{
+      "word": "base word (lowercase)",
+      "pos": "n. / v. / adj. / adv.",
+      "ipa": "/IPA pronunciation/",
+      "zh": "繁體中文釋義",
+      "enDef": "Clear English definition",
+      "newsEx": "1 example sentence grounded in the news context",
+      "newsExZh": "繁體中文翻譯",
+      "dailyEx": "1 everyday life example sentence",
+      "dailyExZh": "繁體中文翻譯"
+    }}
+  ],
+  "quiz": [
+    {{
+      "type": "閱讀理解 Reading",
+      "q": "Multiple-choice question in English",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "answer": 0,
+      "explanation": "清楚的繁體中文解析（提到正確選項字母與原因）"
+    }}
+  ]
+}}
+
+Requirements:
+- Exactly 5 items in "vocab" (useful B2–C1 vocabulary words).
+- Exactly 8 items in "quiz": 3 "閱讀理解 Reading" questions based on the summary, followed by 5 "單字測驗 Vocabulary" questions covering all 5 vocabulary words (meaning or fill-in-the-blank).
+- "answer" must be an integer 0, 1, 2, or 3. Vary correct answer positions evenly.
+- All Chinese text MUST be Traditional Chinese (繁體中文), never Simplified Chinese.
+""".strip()
+
+
+def highlight_vocab(digest_en: str, vocab: list[dict]) -> str:
+    safe = html.escape(digest_en)
+    words = sorted({v["word"].strip() for v in vocab if v.get("word")}, key=len, reverse=True)
+    for w in words:
+        if not re.match(r"^[A-Za-z\- ]+$", w):
+            continue
+        pattern = rf"\b({re.escape(w)}(?:s|es|ed|ing|d)?)\b"
+        safe = re.sub(pattern, r'<mark class="vocab-hl">\1</mark>', safe, count=1, flags=re.I)
+    return safe
+
+
+def render_lesson_html(date_str: str, item: dict[str, str], data: dict) -> str:
+    title_en = html.escape(data["headline_en"])
+    title_zh = html.escape(data["headline_zh"])
+    category = html.escape(data.get("category") or "U.S. News")
+    source_name = html.escape(item["source"])
+    source_url = html.escape(item["link"])
+    digest_en_html = highlight_vocab(data["digest_en"], data["vocab"])
+    digest_zh = html.escape(data["digest_zh"])
+
+    bullets_json = json.dumps(data["bullets"], ensure_ascii=False)
+    vocab_json = json.dumps(data["vocab"], ensure_ascii=False)
+    quiz_json = json.dumps(data["quiz"], ensure_ascii=False)
+    lesson_key = f"daily-us-news-{date_str}"
+
+    # Prevent closing script tag inside embedded JSON
+    bullets_json = bullets_json.replace("</", "<\\/")
+    vocab_json = vocab_json.replace("</", "<\\/")
+    quiz_json = quiz_json.replace("</", "<\\/")
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{date_str} | 每日美國新聞英文學習</title>
+  <style>
+    :root {{
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-alt: #eef2f8;
+      --text: #1b2434;
+      --text-muted: #5a677e;
+      --border: #dde4ef;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #e8f0fe;
+      --success: #15803d;
+      --success-bg: #e7f6ec;
+      --danger: #b91c1c;
+      --danger-bg: #fdecec;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+    }}
+    [data-theme="dark"] {{
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #273549;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --primary: #60a5fa;
+      --primary-hover: #93c5fd;
+      --primary-soft: rgba(96, 165, 250, 0.16);
+      --success: #4ade80;
+      --success-bg: rgba(34, 197, 94, 0.16);
+      --danger: #f87171;
+      --danger-bg: rgba(239, 68, 68, 0.16);
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      transition: background 0.2s ease, color 0.2s ease;
+    }}
+    .container {{ max-width: 960px; margin: 0 auto; padding: 24px 18px 64px; }}
+    .topbar {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }}
+    .back-link {{ display: inline-flex; align-items: center; gap: 6px; color: var(--primary); text-decoration: none; font-weight: 600; font-size: 0.95rem; padding: 8px 12px; border-radius: 10px; background: var(--primary-soft); }}
+    .back-link:hover {{ opacity: 0.88; }}
+    .btn {{ appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 14px; font-size: 0.92rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; }}
+    .btn:hover {{ border-color: var(--primary); color: var(--primary); }}
+    .btn-primary {{ background: var(--primary); color: #fff; border-color: var(--primary); }}
+    [data-theme="dark"] .btn-primary {{ color: #0f172a; }}
+    .btn-primary:hover {{ background: var(--primary-hover); color: #fff; }}
+    [data-theme="dark"] .btn-primary:hover {{ color: #0f172a; }}
+    .card {{ background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; margin-bottom: 24px; box-shadow: var(--shadow); }}
+    .meta-badges {{ display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }}
+    .badge {{ font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }}
+    .badge-neutral {{ background: var(--surface-alt); color: var(--text-muted); }}
+    h1 {{ margin: 0 0 8px; font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.3; letter-spacing: -0.01em; }}
+    .zh-headline {{ margin: 0 0 14px; font-size: 1.1rem; color: var(--text-muted); font-weight: 500; }}
+    .source-row {{ font-size: 0.9rem; color: var(--text-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }}
+    .source-row a {{ color: var(--primary); text-decoration: none; font-weight: 600; }}
+    .source-row a:hover {{ text-decoration: underline; }}
+    .section-header {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }}
+    .section-header h2 {{ margin: 0; font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }}
+    .digest-box {{ background: var(--surface-alt); border-left: 4px solid var(--primary); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; font-size: 1rem; }}
+    .bullet-list {{ list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }}
+    .bullet-item {{ padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); }}
+    .bullet-en {{ margin: 0; font-weight: 500; }}
+    .bullet-zh {{ margin: 6px 0 0; font-size: 0.94rem; color: var(--text-muted); }}
+    .hide-zh .zh-text {{ display: none; }}
+    mark.vocab-hl {{ background: var(--primary-soft); color: var(--primary); font-weight: 700; padding: 1px 5px; border-radius: 5px; }}
+    .progress-wrap {{ display: flex; align-items: center; gap: 10px; font-size: 0.9rem; color: var(--text-muted); font-weight: 600; }}
+    .progress-bar {{ width: 120px; height: 8px; background: var(--surface-alt); border-radius: 999px; overflow: hidden; }}
+    .progress-fill {{ height: 100%; width: 0%; background: var(--success); border-radius: 999px; transition: width 0.25s ease; }}
+    .vocab-grid {{ display: grid; gap: 16px; }}
+    .flashcard {{ border: 1px solid var(--border); border-radius: 14px; background: var(--bg); overflow: hidden; transition: border-color 0.2s ease; }}
+    .flashcard.learned {{ border-color: var(--success); }}
+    .flashcard-front, .flashcard-back {{ padding: 18px 20px; cursor: pointer; }}
+    .flashcard-front {{ display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }}
+    .word-main {{ display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }}
+    .word-title {{ font-size: 1.35rem; font-weight: 800; color: var(--primary); }}
+    .word-pos {{ font-size: 0.82rem; font-weight: 700; color: var(--text-muted); background: var(--surface-alt); padding: 2px 8px; border-radius: 6px; }}
+    .word-ipa {{ font-family: "Lucida Sans Unicode", "Segoe UI", sans-serif; color: var(--text-muted); font-size: 0.95rem; }}
+    .flip-hint {{ font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; }}
+    .card-actions {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+    .flashcard-back {{ display: none; border-top: 1px dashed var(--border); background: var(--surface); cursor: default; }}
+    .flashcard.flipped .flashcard-back {{ display: block; }}
+    .meaning-row {{ margin-bottom: 12px; }}
+    .meaning-zh {{ font-size: 1.12rem; font-weight: 700; margin: 0 0 4px; }}
+    .meaning-en {{ font-size: 0.94rem; color: var(--text-muted); margin: 0; }}
+    .example-box {{ background: var(--surface-alt); border-radius: 10px; padding: 12px 14px; margin-top: 10px; }}
+    .example-label {{ font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary); display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }}
+    .example-en {{ margin: 0; font-weight: 500; }}
+    .example-zh {{ margin: 4px 0 0; font-size: 0.9rem; color: var(--text-muted); }}
+    .icon-btn {{ border: none; background: var(--primary-soft); color: var(--primary); border-radius: 8px; padding: 5px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }}
+    .icon-btn:hover {{ opacity: 0.85; }}
+    .learn-toggle {{ display: inline-flex; align-items: center; gap: 6px; font-size: 0.86rem; font-weight: 600; cursor: pointer; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); user-select: none; }}
+    .flashcard.learned .learn-toggle {{ background: var(--success-bg); color: var(--success); border-color: var(--success); }}
+    .quiz-item {{ padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); margin-bottom: 16px; }}
+    .quiz-meta {{ font-size: 0.78rem; font-weight: 700; color: var(--primary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.03em; }}
+    .quiz-q {{ margin: 0 0 14px; font-weight: 700; font-size: 1.02rem; }}
+    .options {{ display: grid; gap: 8px; }}
+    .option-btn {{ width: 100%; text-align: left; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.96rem; cursor: pointer; transition: all 0.15s ease; }}
+    .option-btn:hover:not(:disabled) {{ border-color: var(--primary); background: var(--primary-soft); }}
+    .option-btn.correct {{ border-color: var(--success); background: var(--success-bg); color: var(--success); font-weight: 700; }}
+    .option-btn.wrong {{ border-color: var(--danger); background: var(--danger-bg); color: var(--danger); font-weight: 700; }}
+    .option-btn:disabled {{ cursor: default; }}
+    .explanation {{ display: none; margin-top: 12px; padding: 12px 14px; border-radius: 10px; font-size: 0.92rem; background: var(--surface); border-left: 4px solid var(--primary); }}
+    .explanation.show {{ display: block; }}
+    .explanation.is-correct {{ border-left-color: var(--success); }}
+    .explanation.is-wrong {{ border-left-color: var(--danger); }}
+    .score-banner {{ display: none; margin-top: 18px; padding: 20px; border-radius: 14px; background: var(--primary-soft); border: 1px solid var(--primary); text-align: center; }}
+    .score-banner.show {{ display: block; }}
+    .score-num {{ font-size: 2rem; font-weight: 800; color: var(--primary); margin: 4px 0; }}
+    footer {{ text-align: center; font-size: 0.85rem; color: var(--text-muted); margin-top: 24px; }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="topbar">
+      <a class="back-link" href="index.html">← 課程總覽（Archive）</a>
+      <button class="btn" id="themeToggle" type="button">🌙 深色模式</button>
+    </nav>
+
+    <header class="card">
+      <div class="meta-badges">
+        <span class="badge">{date_str}</span>
+        <span class="badge badge-neutral">{category}</span>
+        <span class="badge badge-neutral">B2–C1 English</span>
+      </div>
+      <h1>{title_en}</h1>
+      <p class="zh-headline">{title_zh}</p>
+      <div class="source-row">
+        <span>來源：{source_name}（{date_str}）</span>
+        <a href="{source_url}" target="_blank" rel="noopener noreferrer">閱讀原文 ↗</a>
+        <button class="icon-btn" id="speakDigestBtn" type="button">🔊 朗讀英文摘要</button>
+      </div>
+    </header>
+
+    <section class="card" id="summarySection">
+      <div class="section-header">
+        <h2>📰 新聞重點摘要（Key Summary）</h2>
+        <button class="btn" id="toggleZhBtn" type="button">🙈 隱藏中文翻譯</button>
+      </div>
+      <div class="digest-box" id="digestEn">{digest_en_html}</div>
+      <p class="bullet-zh zh-text" style="margin: -10px 0 18px 4px;">{digest_zh}</p>
+      <ul class="bullet-list" id="summaryBullets"></ul>
+    </section>
+
+    <section class="card">
+      <div class="section-header">
+        <h2>📚 五個必學單字卡（Vocabulary Flashcards）</h2>
+        <div class="progress-wrap">
+          <span id="learnedText">已學會 0 / 5</span>
+          <div class="progress-bar"><div class="progress-fill" id="learnedBar"></div></div>
+        </div>
+      </div>
+      <p style="margin: 0 0 16px; color: var(--text-muted); font-size: 0.93rem;">
+        點擊任一單字卡即可翻面查看解釋與例句；點擊 🔊 可使用瀏覽器語音朗讀美式發音（en-US）。
+      </p>
+      <div class="vocab-grid" id="vocabGrid"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-header">
+        <h2>✍️ 互動隨堂測驗（Comprehension & Vocab Quiz）</h2>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="badge badge-neutral" id="quizProgress">已完成 0 / 8</span>
+          <button class="btn" id="retryQuizBtn" type="button">🔄 重新作答</button>
+        </div>
+      </div>
+      <div id="quizContainer"></div>
+      <div class="score-banner" id="scoreBanner">
+        <div style="font-weight:700;">測驗完成！</div>
+        <div class="score-num" id="scoreText">0 / 8</div>
+        <div id="scoreMsg" style="color: var(--text-muted); margin-bottom: 12px;"></div>
+        <button class="btn btn-primary" id="retryQuizBtnBottom" type="button">再挑戰一次</button>
+      </div>
+    </section>
+
+    <footer>每日美國新聞英文學習 · Daily US News English Learning App · 自動由雲端產生</footer>
+  </div>
+
+  <script>
+    const LESSON_KEY = {json.dumps(lesson_key)};
+    const BULLETS = {bullets_json};
+    const VOCAB = {vocab_json};
+    const QUIZ = {quiz_json};
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}}[c]));
+
+    const themeToggle = document.getElementById("themeToggle");
+    function applyTheme(theme) {{
+      document.documentElement.setAttribute("data-theme", theme);
+      themeToggle.textContent = theme === "dark" ? "☀️ 淺色模式" : "🌙 深色模式";
+      localStorage.setItem("daily-us-news-theme", theme);
+    }}
+    applyTheme(localStorage.getItem("daily-us-news-theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+    themeToggle.addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+
+    function speak(text) {{
+      if (!("speechSynthesis" in window)) {{ alert("此瀏覽器不支援語音朗讀功能。"); return; }}
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      u.rate = 0.94;
+      window.speechSynthesis.speak(u);
+    }}
+    document.getElementById("speakDigestBtn").addEventListener("click", () => speak(document.getElementById("digestEn").innerText));
+
+    const summarySection = document.getElementById("summarySection");
+    const toggleZhBtn = document.getElementById("toggleZhBtn");
+    toggleZhBtn.addEventListener("click", () => {{
+      const hidden = summarySection.classList.toggle("hide-zh");
+      toggleZhBtn.textContent = hidden ? "👁️ 顯示中文翻譯" : "🙈 隱藏中文翻譯";
+    }});
+
+    const bulletsEl = document.getElementById("summaryBullets");
+    BULLETS.forEach((b) => {{
+      const li = document.createElement("li");
+      li.className = "bullet-item";
+      li.innerHTML = `<p class="bullet-en">${{esc(b.en)}}</p><p class="bullet-zh zh-text">${{esc(b.zh)}}</p>`;
+      bulletsEl.appendChild(li);
+    }});
+
+    let learnedSet = new Set(JSON.parse(localStorage.getItem(LESSON_KEY + "-learned") || "[]"));
+    function updateLearnedUI() {{
+      const count = learnedSet.size;
+      document.getElementById("learnedText").textContent = `已學會 ${{count}} / ${{VOCAB.length}}`;
+      document.getElementById("learnedBar").style.width = `${{(count / Math.max(1, VOCAB.length)) * 100}}%`;
+    }}
+    function saveLearned() {{
+      localStorage.setItem(LESSON_KEY + "-learned", JSON.stringify([...learnedSet]));
+      updateLearnedUI();
+    }}
+
+    const vocabGrid = document.getElementById("vocabGrid");
+    VOCAB.forEach((v) => {{
+      const card = document.createElement("div");
+      card.className = "flashcard" + (learnedSet.has(v.word) ? " learned" : "");
+      card.innerHTML = `
+        <div class="flashcard-front" role="button" tabindex="0" aria-expanded="false">
+          <div>
+            <div class="word-main">
+              <span class="word-title">${{esc(v.word)}}</span>
+              <span class="word-pos">${{esc(v.pos)}}</span>
+              <span class="word-ipa">${{esc(v.ipa)}}</span>
+            </div>
+            <div class="flip-hint">點擊展開中文解釋與例句</div>
+          </div>
+          <div class="card-actions">
+            <button class="icon-btn speak-word-btn" type="button">🔊 發音</button>
+            <label class="learn-toggle"><input type="checkbox" ${{learnedSet.has(v.word) ? "checked" : ""}} />已學會</label>
+          </div>
+        </div>
+        <div class="flashcard-back">
+          <div class="meaning-row">
+            <p class="meaning-zh">${{esc(v.zh)}}</p>
+            <p class="meaning-en">${{esc(v.enDef)}}</p>
+          </div>
+          <div class="example-box">
+            <div class="example-label"><span>News Example · 新聞情境例句</span><button class="icon-btn speak-news-btn" type="button">🔊</button></div>
+            <p class="example-en">${{esc(v.newsEx)}}</p>
+            <p class="example-zh">${{esc(v.newsExZh)}}</p>
+          </div>
+          <div class="example-box">
+            <div class="example-label"><span>Daily Example · 日常生活例句</span><button class="icon-btn speak-daily-btn" type="button">🔊</button></div>
+            <p class="example-en">${{esc(v.dailyEx)}}</p>
+            <p class="example-zh">${{esc(v.dailyExZh)}}</p>
+          </div>
+        </div>`;
+      const front = card.querySelector(".flashcard-front");
+      const flip = () => {{
+        const open = card.classList.toggle("flipped");
+        front.setAttribute("aria-expanded", String(open));
+        front.querySelector(".flip-hint").textContent = open ? "點擊收合卡片" : "點擊展開中文解釋與例句";
+      }};
+      front.addEventListener("click", (e) => {{ if (!e.target.closest(".card-actions")) flip(); }});
+      front.addEventListener("keydown", (e) => {{ if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".card-actions")) {{ e.preventDefault(); flip(); }} }});
+      card.querySelector(".speak-word-btn").addEventListener("click", (e) => {{ e.stopPropagation(); speak(v.word); }});
+      card.querySelector(".speak-news-btn").addEventListener("click", () => speak(v.newsEx));
+      card.querySelector(".speak-daily-btn").addEventListener("click", () => speak(v.dailyEx));
+      const cb = card.querySelector("input[type='checkbox']");
+      cb.addEventListener("change", () => {{
+        if (cb.checked) {{ learnedSet.add(v.word); card.classList.add("learned"); }}
+        else {{ learnedSet.delete(v.word); card.classList.remove("learned"); }}
+        saveLearned();
+      }});
+      vocabGrid.appendChild(card);
+    }});
+    updateLearnedUI();
+
+    const quizContainer = document.getElementById("quizContainer");
+    const quizProgress = document.getElementById("quizProgress");
+    const scoreBanner = document.getElementById("scoreBanner");
+    const scoreText = document.getElementById("scoreText");
+    const scoreMsg = document.getElementById("scoreMsg");
+    let answered = 0, correct = 0;
+
+    function renderQuiz() {{
+      answered = 0; correct = 0;
+      quizContainer.innerHTML = "";
+      scoreBanner.classList.remove("show");
+      quizProgress.textContent = `已完成 0 / ${{QUIZ.length}}`;
+      const letters = ["A", "B", "C", "D"];
+      QUIZ.forEach((item, idx) => {{
+        const box = document.createElement("div");
+        box.className = "quiz-item";
+        box.innerHTML = `<div class="quiz-meta">Q${{idx + 1}} · ${{esc(item.type)}}</div><p class="quiz-q">${{esc(item.q)}}</p><div class="options"></div><div class="explanation"></div>`;
+        const optsEl = box.querySelector(".options");
+        const expEl = box.querySelector(".explanation");
+        item.options.forEach((opt, optIdx) => {{
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "option-btn";
+          btn.textContent = `${{letters[optIdx]}}. ${{opt}}`;
+          btn.addEventListener("click", () => {{
+            const all = optsEl.querySelectorAll(".option-btn");
+            all.forEach((b) => (b.disabled = true));
+            if (optIdx === item.answer) {{
+              btn.classList.add("correct"); correct++;
+              expEl.className = "explanation show is-correct";
+              expEl.innerHTML = `<strong>✅ 答對了！</strong> ${{esc(item.explanation)}}`;
+            }} else {{
+              btn.classList.add("wrong"); all[item.answer].classList.add("correct");
+              expEl.className = "explanation show is-wrong";
+              expEl.innerHTML = `<strong>❌ 答錯了。</strong> ${{esc(item.explanation)}}`;
+            }}
+            answered++;
+            quizProgress.textContent = `已完成 ${{answered}} / ${{QUIZ.length}}`;
+            if (answered === QUIZ.length) {{
+              const pct = Math.round((correct / QUIZ.length) * 100);
+              scoreText.textContent = `${{correct}} / ${{QUIZ.length}} (${{pct}}%)`;
+              scoreMsg.textContent = pct === 100 ? "太強了！滿分通關！" : pct >= 75 ? "表現很棒！再複習答錯的單字就更穩了。" : "不錯的開始！重新看過摘要與單字卡後再挑戰一次吧。";
+              scoreBanner.classList.add("show");
+            }}
+          }});
+          optsEl.appendChild(btn);
+        }});
+        quizContainer.appendChild(box);
+      }});
+    }}
+    document.getElementById("retryQuizBtn").addEventListener("click", renderQuiz);
+    document.getElementById("retryQuizBtnBottom").addEventListener("click", () => {{ renderQuiz(); quizContainer.scrollIntoView({{ behavior: "smooth", block: "start" }}); }});
+    renderQuiz();
+  </script>
+</body>
+</html>
+"""
+
+
+def update_index(date_str: str, headline_en: str, headline_zh: str) -> None:
+    content = INDEX_PATH.read_text(encoding="utf-8")
+    href = f'{date_str}.html'
+    card = (
+        f'      <a class="lesson-card" href="{href}">\n'
+        f'        <span class="date-badge">{date_str}</span>\n'
+        f'        <h2 class="lesson-en">{html.escape(headline_en)}</h2>\n'
+        f'        <p class="lesson-zh">{html.escape(headline_zh)}</p>\n'
+        f'      </a>'
+    )
+    if f'href="{href}"' in content:
+        content = re.sub(
+            rf'\s*<a class="lesson-card" href="{re.escape(href)}">.*?</a>',
+            "\n" + card,
+            content,
+            flags=re.S,
+        )
+    elif ANCHOR in content:
+        content = content.replace(ANCHOR, f"{ANCHOR}\n{card}", 1)
+    else:
+        raise RuntimeError(f"Could not find anchor comment in {INDEX_PATH}")
+    INDEX_PATH.write_text(content, encoding="utf-8")
+
+
+def main() -> None:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise SystemExit("ERROR: GEMINI_API_KEY environment variable is not set.")
+
+    date_str = os.environ.get("LESSON_DATE", "").strip() or dt.datetime.now(TAIPEI).strftime("%Y-%m-%d")
+    out_path = ROOT / f"{date_str}.html"
+    force = os.environ.get("FORCE_REGENERATE", "").strip() == "1"
+
+    if out_path.exists() and not force:
+        print(f"[info] {out_path.name} already exists; skipping (set FORCE_REGENERATE=1 to overwrite).")
+        return
+
+    seen = existing_headlines()
+    item = pick_news_item(seen)
+    print(f"[info] Picked news from {item['source']}: {item['title']}")
+
+    data = call_gemini(api_key, build_prompt(item, date_str))
+    page_html = render_lesson_html(date_str, item, data)
+    out_path.write_text(page_html, encoding="utf-8")
+    update_index(date_str, data["headline_en"], data["headline_zh"])
+    print(f"[done] Wrote {out_path.name} and updated index.html")
+
+
+if __name__ == "__main__":
+    main()
