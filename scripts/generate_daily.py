@@ -22,18 +22,39 @@ INDEX_PATH = ROOT / "index.html"
 ANCHOR = "<!-- New daily entries are prepended here -->"
 TAIPEI = ZoneInfo("Asia/Taipei")
 
-TECH_FEEDS = [
-    ("NPR Technology", "https://feeds.npr.org/1019/rss.xml", "Tech"),
-    ("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml", "Tech"),
-    ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab", "Tech"),
-    ("The New York Times (Technology)", "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", "Tech"),
+TOPIC_GROUPS = [
+    ("Food & Dining", [
+        ("NPR Food", "https://feeds.npr.org/1053/rss.xml"),
+        ("The New York Times (Food)", "https://rss.nytimes.com/services/xml/rss/nyt/DiningandWine.xml"),
+    ]),
+    ("Travel & Transit", [
+        ("The New York Times (Travel)", "https://rss.nytimes.com/services/xml/rss/nyt/Travel.xml"),
+    ]),
+    ("Entertainment & Arts", [
+        ("BBC Entertainment & Arts", "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"),
+        ("NPR Movies", "https://feeds.npr.org/1045/rss.xml"),
+        ("NPR Arts & Life", "https://feeds.npr.org/1008/rss.xml"),
+        ("The New York Times (Movies)", "https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml"),
+    ]),
+    ("Style & Living", [
+        ("The New York Times (Style)", "https://rss.nytimes.com/services/xml/rss/nyt/FashionandStyle.xml"),
+        ("The New York Times (Well)", "https://rss.nytimes.com/services/xml/rss/nyt/Well.xml"),
+    ]),
+    ("Home & Housing", [
+        ("The New York Times (Real Estate & Home)", "https://rss.nytimes.com/services/xml/rss/nyt/RealEstate.xml"),
+        ("NPR Wellness & Health", "https://feeds.npr.org/1027/rss.xml"),
+    ]),
+    ("Tech & Everyday Life", [
+        ("NPR Technology", "https://feeds.npr.org/1019/rss.xml"),
+        ("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml"),
+        ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
+    ]),
 ]
 
-LIFESTYLE_FEEDS = [
-    ("The New York Times (Well)", "https://rss.nytimes.com/services/xml/rss/nyt/Well.xml", "Lifestyle"),
-    ("The New York Times (Style & Lifestyle)", "https://rss.nytimes.com/services/xml/rss/nyt/FashionandStyle.xml", "Lifestyle"),
-    ("NPR Wellness & Health", "https://feeds.npr.org/1027/rss.xml", "Lifestyle"),
-]
+HEAVY_TOPIC_RE = re.compile(
+    r"\b(murder|shooting|killed|deadly|lawsuit|indict|senate|congress|president|white house|tariff|war|airstrike|missile|military|copyright office|obituary|dies at|dead at|death)\b",
+    flags=re.I,
+)
 
 
 def strip_html(text: str) -> str:
@@ -60,13 +81,19 @@ def existing_headlines() -> set[str]:
 
 
 def pick_news_item(seen_titles: set[str], date_str: str) -> dict[str, str]:
-    # Alternate between Tech (even day) and Lifestyle (odd day), falling back to the other if needed.
+    # Rotate across 6 lighthearted everyday categories: Food, Travel, Entertainment, Style, Home, Tech.
     try:
-        day_num = dt.date.fromisoformat(date_str).toordinal()
+        start_idx = dt.date.fromisoformat(date_str).toordinal() % len(TOPIC_GROUPS)
     except ValueError:
-        day_num = 0
-    ordered_feeds = (TECH_FEEDS + LIFESTYLE_FEEDS) if day_num % 2 == 0 else (LIFESTYLE_FEEDS + TECH_FEEDS)
-    candidates: list[dict[str, str]] = []
+        start_idx = 0
+    rotated_groups = TOPIC_GROUPS[start_idx:] + TOPIC_GROUPS[:start_idx]
+    ordered_feeds = [
+        (source_name, feed_url, topic)
+        for topic, feeds in rotated_groups
+        for source_name, feed_url in feeds
+    ]
+
+    fallback_candidates: list[dict[str, str]] = []
     for source_name, feed_url, topic in ordered_feeds:
         try:
             raw = fetch_url(feed_url)
@@ -75,7 +102,8 @@ def pick_news_item(seen_titles: set[str], date_str: str) -> dict[str, str]:
             print(f"[warn] Failed to fetch {source_name}: {exc}", file=sys.stderr, flush=True)
             continue
 
-        for item in root.findall(".//item")[:10]:
+        light_candidates: list[dict[str, str]] = []
+        for item in root.findall(".//item")[:15]:
             title = strip_html(item.findtext("title") or "")
             desc = strip_html(item.findtext("description") or "")
             link = (item.findtext("link") or "").strip()
@@ -84,24 +112,27 @@ def pick_news_item(seen_titles: set[str], date_str: str) -> dict[str, str]:
                 continue
             if title.lower() in seen_titles:
                 continue
-            candidates.append(
-                {
-                    "source": source_name,
-                    "topic": topic,
-                    "title": title,
-                    "description": desc,
-                    "link": link,
-                    "pub_date": pub_date,
-                }
-            )
-            if len(candidates) >= 8:
+            entry = {
+                "source": source_name,
+                "topic": topic,
+                "title": title,
+                "description": desc,
+                "link": link,
+                "pub_date": pub_date,
+            }
+            if HEAVY_TOPIC_RE.search(f"{title} {desc}"):
+                fallback_candidates.append(entry)
+                continue
+            light_candidates.append(entry)
+            if len(light_candidates) >= 5:
                 break
-        if candidates:
-            break
 
-    if not candidates:
-        raise RuntimeError("Could not find any fresh Tech or Lifestyle news item from RSS feeds.")
-    return candidates[0]
+        if light_candidates:
+            return light_candidates[0]
+
+    if fallback_candidates:
+        return fallback_candidates[0]
+    raise RuntimeError("Could not find any fresh everyday/lifestyle/tech news item from RSS feeds.")
 
 
 def discover_models(api_key: str) -> list[str]:
@@ -207,11 +238,11 @@ def call_gemini(api_key: str, prompt: str) -> dict:
 
 
 def build_prompt(item: dict[str, str], date_str: str) -> str:
-    topic = item.get("topic", "Tech / Lifestyle")
+    topic = item.get("topic", "Lifestyle")
     return f"""
-You are an expert English teacher creating a daily {topic} news English lesson for Traditional Chinese (繁體中文) learners (B2–C1 level).
+You are an expert English teacher creating a friendly, engaging daily {topic} English lesson for Traditional Chinese (繁體中文) learners (practical B1–B2/C1 everyday English).
 
-Use ONLY the facts provided in this news item (do NOT fabricate quotes, statistics, or events not supported by the headline/description; keep the summary faithful and accurate):
+Use ONLY the facts provided in this news item (do NOT fabricate quotes, statistics, or events not supported by the headline/description; keep the summary faithful, lighthearted, and easy to read):
 - Date: {date_str}
 - Topic: {topic}
 - Source: {item["source"]}
@@ -220,11 +251,13 @@ Use ONLY the facts provided in this news item (do NOT fabricate quotes, statisti
 - Summary/Description: {item["description"]}
 - URL: {item["link"]}
 
+Choose 5 practical, everyday vocabulary words that learners can realistically use in daily life (food, clothing, housing, transportation, travel, entertainment, wellness, or everyday tech). Keep tone warm, clear, and approachable.
+
 Return ONLY valid JSON with this exact schema:
 {{
   "headline_en": "Original or clean English headline",
   "headline_zh": "Natural Traditional Chinese translation of the headline",
-  "category": "Short English label, e.g. Tech · AI / Gadgets / Cybersecurity or Lifestyle · Health / Habits / Culture",
+  "category": "Short English label, e.g. Food · Dining / Travel · Tips / Entertainment · Movies / Style · Fashion / Home · Living / Tech · Daily Life",
   "digest_en": "One concise, clear English paragraph (4-5 sentences) summarizing the story accurately, naturally incorporating all 5 target vocabulary words (exact base or inflected forms).",
   "digest_zh": "Natural Traditional Chinese translation of digest_en.",
   "bullets": [
