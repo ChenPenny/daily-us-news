@@ -182,7 +182,31 @@
       transition: transform 0.15s ease, border-color 0.15s ease;
     }
     .lesson-card:hover { transform: translateY(-2px); border-color: var(--primary); }
-    .card-meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .lesson-card.completed { border-color: var(--success); }
+    .card-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .card-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .complete-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      touch-action: manipulation;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .complete-btn:hover { border-color: var(--success); color: var(--success); }
+    .complete-btn.is-done { background: var(--success-bg); color: var(--success); border-color: var(--success); }
+    .archive-stats { margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; color: var(--text-muted); font-weight: 600; }
+    .archive-stats-bar { width: 100px; height: 7px; background: var(--surface-alt); border-radius: 999px; overflow: hidden; }
+    .archive-stats-fill { height: 100%; width: 0%; background: var(--success); border-radius: 999px; transition: width 0.25s ease; }
     .badge { font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
     .badge-neutral { background: var(--surface-alt); color: var(--text-muted); }
     .badge-done { background: var(--success-bg); color: var(--success); }
@@ -295,6 +319,10 @@
         <div>
           <h1 class="archive-title"><img class="title-icon" src="icon.svg" alt="English Book" />每日英文新聞學習</h1>
           <p class="subtitle">每天一則輕鬆生活英文新聞（食衣住行、旅遊娛樂、科技新知）、雙語摘要、5 個發音單字卡與互動測驗。</p>
+          <div class="archive-stats">
+            <span id="archiveStatsText">已完成 0 / 0 篇</span>
+            <div class="archive-stats-bar"><div class="archive-stats-fill" id="archiveStatsFill"></div></div>
+          </div>
         </div>
         <div class="header-actions">
           <button class="btn btn-push" id="pushToggle" type="button" style="display:none;">🔔 開啟每日通知</button>
@@ -318,10 +346,13 @@
       </nav>
 
       <header class="card">
-        <div class="meta-badges">
-          <span class="badge" id="lessonDateBadge"></span>
-          <span class="badge badge-neutral" id="lessonCatBadge"></span>
-          <span class="badge badge-neutral">B1–C1 English</span>
+        <div class="meta-badges" style="justify-content: space-between; align-items: center;">
+          <div class="card-badges">
+            <span class="badge" id="lessonDateBadge"></span>
+            <span class="badge badge-neutral" id="lessonCatBadge"></span>
+            <span class="badge badge-neutral">B1–C1 English</span>
+          </div>
+          <button class="complete-btn" id="lessonCompleteBtn" type="button">○ 標記完成</button>
         </div>
         <h1 class="lesson-heading" id="lessonHeadlineEn"></h1>
         <p class="zh-headline" id="lessonHeadlineZh"></p>
@@ -551,6 +582,34 @@
     });
     speakDigestBtn.addEventListener("click", () => speak(document.getElementById("digestEn").innerText, speakDigestBtn));
 
+    const COMPLETED_KEY = "daily-us-news-completed";
+    function getCompletedSet() {
+      try {
+        return new Set(JSON.parse(localStorage.getItem(COMPLETED_KEY) || "[]"));
+      } catch (_) {
+        return new Set();
+      }
+    }
+    function toggleCompleted(dateStr) {
+      const set = getCompletedSet();
+      if (set.has(dateStr)) set.delete(dateStr);
+      else set.add(dateStr);
+      localStorage.setItem(COMPLETED_KEY, JSON.stringify([...set]));
+      return set.has(dateStr);
+    }
+    function updateCompleteBtnUI(btn, isDone) {
+      btn.classList.toggle("is-done", isDone);
+      btn.textContent = isDone ? "✅ 已完成" : "○ 標記完成";
+      btn.setAttribute("aria-pressed", String(isDone));
+    }
+    function updateArchiveStats() {
+      const completed = getCompletedSet();
+      const doneCount = LESSONS.filter((l) => completed.has(l.date)).length;
+      const total = LESSONS.length;
+      document.getElementById("archiveStatsText").textContent = `已完成 ${doneCount} / ${total} 篇`;
+      document.getElementById("archiveStatsFill").style.width = `${total ? (doneCount / total) * 100 : 0}%`;
+    }
+
     function getLearnedSet(dateStr) {
       try {
         return new Set(JSON.parse(localStorage.getItem(`daily-us-news-${dateStr}-learned`) || "[]"));
@@ -565,24 +624,39 @@
       archiveView.classList.remove("hidden");
       lessonView.classList.add("hidden");
       lessonListEl.innerHTML = "";
+      const completedSet = getCompletedSet();
+      updateArchiveStats();
       LESSONS.forEach((l) => {
+        const isDone = completedSet.has(l.date);
         const learnedCount = getLearnedSet(l.date).size;
         const totalVocab = (l.vocab || []).length;
         const doneBadge = learnedCount > 0
           ? `<span class="badge ${learnedCount >= totalVocab && totalVocab > 0 ? "badge-done" : "badge-neutral"}">單字 ${learnedCount}/${totalVocab}</span>`
           : "";
         const a = document.createElement("a");
-        a.className = "lesson-card";
+        a.className = "lesson-card" + (isDone ? " completed" : "");
         a.href = `#${encodeURIComponent(l.date)}`;
         a.innerHTML = `
           <div class="card-meta-row">
-            <span class="badge">${esc(l.date)}</span>
-            ${l.category ? `<span class="badge badge-neutral">${esc(l.category)}</span>` : ""}
-            ${doneBadge}
+            <div class="card-badges">
+              <span class="badge">${esc(l.date)}</span>
+              ${l.category ? `<span class="badge badge-neutral">${esc(l.category)}</span>` : ""}
+              ${doneBadge}
+            </div>
+            <button class="complete-btn ${isDone ? "is-done" : ""}" type="button" aria-pressed="${isDone}">${isDone ? "✅ 已完成" : "○ 標記完成"}</button>
           </div>
           <h2 class="lesson-en">${esc(l.headline_en)}</h2>
           <p class="lesson-zh">${esc(l.headline_zh)}</p>
         `;
+        const cBtn = a.querySelector(".complete-btn");
+        cBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const nowDone = toggleCompleted(l.date);
+          a.classList.toggle("completed", nowDone);
+          updateCompleteBtnUI(cBtn, nowDone);
+          updateArchiveStats();
+        });
         lessonListEl.appendChild(a);
       });
     }
@@ -607,6 +681,12 @@
 
       document.getElementById("lessonDateBadge").textContent = l.date;
       document.getElementById("lessonCatBadge").textContent = l.category || "Lifestyle";
+      const lessonCompleteBtn = document.getElementById("lessonCompleteBtn");
+      updateCompleteBtnUI(lessonCompleteBtn, getCompletedSet().has(l.date));
+      lessonCompleteBtn.onclick = () => {
+        const nowDone = toggleCompleted(l.date);
+        updateCompleteBtnUI(lessonCompleteBtn, nowDone);
+      };
       document.getElementById("lessonHeadlineEn").textContent = l.headline_en;
       document.getElementById("lessonHeadlineZh").textContent = l.headline_zh;
       document.getElementById("lessonSourceText").textContent = `來源：${l.source_name || "News"}（${l.date}）`;
