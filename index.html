@@ -207,6 +207,65 @@
     .archive-stats { margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; color: var(--text-muted); font-weight: 600; }
     .archive-stats-bar { width: 100px; height: 7px; background: var(--surface-alt); border-radius: 999px; overflow: hidden; }
     .archive-stats-fill { height: 100%; width: 0%; background: var(--success); border-radius: 999px; transition: width 0.25s ease; }
+
+    /* View Tabs */
+    .view-tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    [data-theme="dark"] .tab-btn.active { color: #0f172a; }
+
+    /* Weekly Summary */
+    .week-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .week-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .week-title { margin: 0; font-size: 1.25rem; font-weight: 800; }
+    .week-range { margin: 2px 0 0; font-size: 0.9rem; color: var(--text-muted); }
+    .week-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .metric-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .metric-label { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .metric-value { font-size: 1.2rem; font-weight: 800; color: var(--primary); margin-top: 2px; }
+    .metric-value.is-complete { color: var(--success); }
+    .week-section-title { font-size: 0.95rem; font-weight: 800; margin: 16px 0 10px; color: var(--text); }
+    .week-news-list { display: grid; gap: 8px; }
+    .week-news-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      text-decoration: none; color: inherit; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 14px; transition: border-color 0.15s ease;
+    }
+    .week-news-item:hover { border-color: var(--primary); }
+    .week-news-en { font-weight: 700; font-size: 0.96rem; }
+    .week-news-zh { font-size: 0.86rem; color: var(--text-muted); }
+    .week-vocab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .week-vocab-chip {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .week-vocab-chip.learned { border-color: var(--success); background: var(--success-bg); }
+    .week-vocab-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .week-vocab-word { font-weight: 800; color: var(--primary); font-size: 1rem; }
+    .week-vocab-pos { font-size: 0.74rem; color: var(--text-muted); }
+    .week-vocab-zh { font-size: 0.88rem; color: var(--text); }
+    .week-actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .week-quiz-box { margin-top: 16px; border-top: 1px dashed var(--border); padding-top: 16px; }
     .badge { font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
     .badge-neutral { background: var(--surface-alt); color: var(--text-muted); }
     .badge-done { background: var(--success-bg); color: var(--success); }
@@ -331,7 +390,12 @@
       </header>
 
       <div class="push-tip" id="pushTip"></div>
+      <div class="view-tabs" role="tablist">
+        <button class="tab-btn active" id="tabDaily" type="button" role="tab" aria-selected="true">📰 每日課程</button>
+        <button class="tab-btn" id="tabWeekly" type="button" role="tab" aria-selected="false">📅 每週總結</button>
+      </div>
       <main class="lesson-list" id="lessonList"></main>
+      <section class="hidden" id="weeklyList"></section>
     </div>
 
     <!-- Single Lesson Reader View -->
@@ -509,12 +573,12 @@
     function applyVoiceGender(g) {
       const val = g === "male" ? "male" : "female";
       localStorage.setItem(GENDER_KEY, val);
-      voiceSelects.forEach((s) => { s.value = val; });
+      document.querySelectorAll(".voice-select, .voice-select-dyn").forEach((s) => { s.value = val; });
     }
     function applySpeechRate(r) {
       const val = String(r);
       localStorage.setItem(RATE_KEY, val);
-      rateSelects.forEach((s) => { s.value = val; });
+      document.querySelectorAll(".rate-select, .rate-select-dyn").forEach((s) => { s.value = val; });
     }
     applyVoiceGender(getVoiceGender());
     applySpeechRate(getSpeechRate());
@@ -841,16 +905,233 @@
       window.scrollTo({ top: 0, behavior: "auto" });
     }
 
+    const tabDaily = document.getElementById("tabDaily");
+    const tabWeekly = document.getElementById("tabWeekly");
+    const weeklyListEl = document.getElementById("weeklyList");
+    let currentArchiveTab = "daily";
+
+    function getWeekInfo(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      const day = dt.getUTCDay() || 7; // Mon=1..Sun=7
+      const monday = new Date(dt);
+      monday.setUTCDate(dt.getUTCDate() - (day - 1));
+      const sunday = new Date(monday);
+      sunday.setUTCDate(monday.getUTCDate() + 6);
+      const thursday = new Date(dt);
+      thursday.setUTCDate(dt.getUTCDate() + 4 - day);
+      const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
+      const weekNo = Math.ceil((((thursday - yearStart) / 86400000) + 1) / 7);
+      const fmt = (obj) => obj.toISOString().slice(0, 10);
+      return {
+        key: `${thursday.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`,
+        start: fmt(monday),
+        end: fmt(sunday),
+      };
+    }
+
+    function setArchiveTab(tab) {
+      currentArchiveTab = tab === "weekly" ? "weekly" : "daily";
+      const isWeekly = currentArchiveTab === "weekly";
+      tabDaily.classList.toggle("active", !isWeekly);
+      tabDaily.setAttribute("aria-selected", String(!isWeekly));
+      tabWeekly.classList.toggle("active", isWeekly);
+      tabWeekly.setAttribute("aria-selected", String(isWeekly));
+      lessonListEl.classList.toggle("hidden", isWeekly);
+      weeklyListEl.classList.toggle("hidden", !isWeekly);
+      if (isWeekly) renderWeeklySummaries();
+    }
+    tabDaily.addEventListener("click", () => { if (location.hash === "#weekly") location.hash = ""; setArchiveTab("daily"); });
+    tabWeekly.addEventListener("click", () => { if (location.hash !== "#weekly") location.hash = "#weekly"; setArchiveTab("weekly"); });
+
+    function renderWeeklySummaries() {
+      stopSpeech();
+      weeklyListEl.innerHTML = "";
+      const groups = new Map();
+      LESSONS.forEach((l) => {
+        const info = getWeekInfo(l.date);
+        if (!groups.has(info.key)) groups.set(info.key, { info, lessons: [] });
+        groups.get(info.key).lessons.push(l);
+      });
+      const completedSet = getCompletedSet();
+
+      groups.forEach(({ info, lessons }) => {
+        const doneLessons = lessons.filter((l) => completedSet.has(l.date)).length;
+        const allVocab = [];
+        let learnedVocabCount = 0;
+        const topics = new Set();
+        const vocabQuestions = [];
+
+        lessons.forEach((l) => {
+          if (l.category) topics.add(l.category.split("·")[0].trim());
+          const learnedSet = getLearnedSet(l.date);
+          (l.vocab || []).forEach((v) => {
+            const isLearned = learnedSet.has(v.word);
+            if (isLearned) learnedVocabCount++;
+            allVocab.push({ ...v, date: l.date, isLearned });
+          });
+          (l.quiz || []).forEach((q) => {
+            if (/單字|vocab/i.test(q.type || "")) vocabQuestions.push({ ...q, date: l.date });
+          });
+        });
+
+        const card = document.createElement("article");
+        card.className = "week-card";
+        const topicBadges = [...topics].map((t) => `<span class="badge badge-neutral">${esc(t)}</span>`).join("");
+        const newsHtml = lessons.map((l) => {
+          const isDone = completedSet.has(l.date);
+          return `
+            <a class="week-news-item" href="#${encodeURIComponent(l.date)}">
+              <div>
+                <div class="week-news-en">${esc(l.date)} · ${esc(l.headline_en)}</div>
+                <div class="week-news-zh">${esc(l.headline_zh)}</div>
+              </div>
+              <span class="badge ${isDone ? "badge-done" : "badge-neutral"}">${isDone ? "✅ 已完成" : "待學習"}</span>
+            </a>`;
+        }).join("");
+
+        card.innerHTML = `
+          <div class="week-header">
+            <div>
+              <h2 class="week-title">📅 ${esc(info.key)} 每週學習總結</h2>
+              <p class="week-range">${esc(info.start)} ～ ${esc(info.end)}</p>
+            </div>
+            <div class="card-badges">${topicBadges}</div>
+          </div>
+          <div class="week-metrics">
+            <div class="metric-box">
+              <div class="metric-label">本週課程完成</div>
+              <div class="metric-value ${doneLessons === lessons.length ? "is-complete" : ""}">${doneLessons} / ${lessons.length} 篇</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">本週單字進度</div>
+              <div class="metric-value ${allVocab.length > 0 && learnedVocabCount === allVocab.length ? "is-complete" : ""}">${learnedVocabCount} / ${allVocab.length} 字</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">涵蓋主題數</div>
+              <div class="metric-value">${topics.size} 類</div>
+            </div>
+          </div>
+          <div class="week-section-title">📰 本週新聞回顧</div>
+          <div class="week-news-list">${newsHtml}</div>
+          <div class="week-section-title">📚 本週單字總表（共 ${allVocab.length} 字）</div>
+          <div class="week-vocab-grid"></div>
+          <div class="week-actions">
+            <label class="speed-control">聲音
+              <select class="speed-select voice-select-dyn" aria-label="週總結聲音性別">
+                <option value="female">女聲</option>
+                <option value="male">男聲</option>
+              </select>
+            </label>
+            <label class="speed-control">語速
+              <select class="speed-select rate-select-dyn" aria-label="週總結語速">
+                <option value="0.6">0.6x</option>
+                <option value="0.75">0.75x</option>
+                <option value="0.9">0.9x</option>
+                <option value="1">1.0x</option>
+                <option value="1.15">1.15x</option>
+                <option value="1.3">1.3x</option>
+              </select>
+            </label>
+            ${vocabQuestions.length ? `<button class="btn btn-primary start-week-quiz-btn" type="button">✍️ 本週總複習測驗（${Math.min(10, vocabQuestions.length)} 題）</button>` : ""}
+          </div>
+          <div class="week-quiz-box hidden"></div>
+        `;
+
+        const vSel = card.querySelector(".voice-select-dyn");
+        const rSel = card.querySelector(".rate-select-dyn");
+        vSel.value = getVoiceGender();
+        rSel.value = String(getSpeechRate());
+        vSel.addEventListener("change", (e) => applyVoiceGender(e.target.value));
+        rSel.addEventListener("change", (e) => applySpeechRate(e.target.value));
+
+        const vGrid = card.querySelector(".week-vocab-grid");
+        allVocab.forEach((v) => {
+          const chip = document.createElement("div");
+          chip.className = "week-vocab-chip" + (v.isLearned ? " learned" : "");
+          chip.innerHTML = `
+            <div class="week-vocab-top">
+              <div><span class="week-vocab-word">${esc(v.word)}</span> <span class="week-vocab-pos">${esc(v.pos)}</span></div>
+              <button class="icon-btn" type="button">🔊</button>
+            </div>
+            <div class="week-vocab-zh">${esc(v.zh)}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">${esc(v.date)}${v.isLearned ? " · ✅ 已學會" : ""}</div>
+          `;
+          const spBtn = chip.querySelector("button");
+          spBtn.addEventListener("click", () => speak(v.word, spBtn));
+          vGrid.appendChild(chip);
+        });
+
+        const qBtn = card.querySelector(".start-week-quiz-btn");
+        const qBox = card.querySelector(".week-quiz-box");
+        if (qBtn && qBox) {
+          qBtn.addEventListener("click", () => {
+            const shuffled = [...vocabQuestions].sort(() => Math.random() - 0.5).slice(0, 10);
+            let answered = 0, score = 0;
+            qBox.classList.remove("hidden");
+            qBox.innerHTML = `<div class="section-header" style="margin-bottom:12px;"><h3 style="margin:0;">✍️ ${esc(info.key)} 單字綜合複習</h3><span class="badge badge-neutral wq-prog">已完成 0 / ${shuffled.length}</span></div><div class="wq-items"></div><div class="score-banner wq-score"><div style="font-weight:700;">本週測驗完成！</div><div class="score-num wq-score-num"></div></div>`;
+            const itemsEl = qBox.querySelector(".wq-items");
+            const progEl = qBox.querySelector(".wq-prog");
+            const scoreEl = qBox.querySelector(".wq-score");
+            const scoreNumEl = qBox.querySelector(".wq-score-num");
+            const letters = ["A", "B", "C", "D"];
+            shuffled.forEach((item, qIdx) => {
+              const qi = document.createElement("div");
+              qi.className = "quiz-item";
+              qi.innerHTML = `<div class="quiz-meta">Q${qIdx + 1} · ${esc(item.date)}</div><p class="quiz-q">${esc(item.q)}</p><div class="options"></div><div class="explanation"></div>`;
+              const optsEl = qi.querySelector(".options");
+              const expEl = qi.querySelector(".explanation");
+              (item.options || []).forEach((opt, optIdx) => {
+                const ob = document.createElement("button");
+                ob.type = "button";
+                ob.className = "option-btn";
+                ob.textContent = `${letters[optIdx]}. ${opt}`;
+                ob.addEventListener("click", () => {
+                  optsEl.querySelectorAll(".option-btn").forEach((b) => (b.disabled = true));
+                  if (optIdx === item.answer) {
+                    ob.classList.add("correct"); score++;
+                    expEl.className = "explanation show is-correct";
+                    expEl.innerHTML = `<strong>✅ 答對了！</strong> ${esc(item.explanation)}`;
+                  } else {
+                    ob.classList.add("wrong"); optsEl.querySelectorAll(".option-btn")[item.answer].classList.add("correct");
+                    expEl.className = "explanation show is-wrong";
+                    expEl.innerHTML = `<strong>❌ 答錯了。</strong> ${esc(item.explanation)}`;
+                  }
+                  answered++;
+                  progEl.textContent = `已完成 ${answered} / ${shuffled.length}`;
+                  if (answered === shuffled.length) {
+                    scoreNumEl.textContent = `${score} / ${shuffled.length} (${Math.round((score / shuffled.length) * 100)}%)`;
+                    scoreEl.classList.add("show");
+                  }
+                });
+                optsEl.appendChild(ob);
+              });
+              itemsEl.appendChild(qi);
+            });
+            qBox.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        }
+
+        weeklyListEl.appendChild(card);
+      });
+    }
+
     function route() {
-      const dateStr = decodeURIComponent((location.hash || "").replace(/^#/, "")).trim();
-      if (dateStr) {
-        const idx = LESSONS.findIndex((l) => l.date === dateStr);
+      const hash = decodeURIComponent((location.hash || "").replace(/^#/, "")).trim();
+      if (hash === "weekly") {
+        renderArchive();
+        setArchiveTab("weekly");
+        return;
+      }
+      if (hash) {
+        const idx = LESSONS.findIndex((l) => l.date === hash);
         if (idx !== -1) {
           renderLesson(idx);
           return;
         }
       }
       renderArchive();
+      setArchiveTab("daily");
     }
 
     window.addEventListener("hashchange", route);
