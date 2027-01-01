@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>每日英文新聞學習</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="icon" type="image/png" href="apple-touch-icon.png" />
@@ -62,7 +62,7 @@
     .container {
       max-width: 920px;
       margin: 0 auto;
-      padding: 26px 18px 64px;
+      padding: 26px 18px calc(98px + env(safe-area-inset-bottom, 0px));
     }
 
     /* Buttons */
@@ -366,6 +366,98 @@
     .score-banner.show { display: block; }
     .score-num { font-size: 2rem; font-weight: 800; color: var(--primary); margin: 4px 0; }
 
+    /* Bottom App Tab Bar */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+      padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+    }
+    [data-theme="dark"] .bottom-nav {
+      background: rgba(30, 41, 59, 0.88);
+    }
+    .bottom-nav-inner {
+      width: 100%;
+      max-width: 600px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .bnav-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 12px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .bnav-btn .bnav-icon { font-size: 1.35rem; line-height: 1.1; }
+    .bnav-btn .bnav-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.01em; }
+    .bnav-btn.active { color: var(--primary); background: var(--primary-soft); }
+
+    /* Vocabulary Notebook */
+    .vocab-toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 12px;
+    }
+    .vocab-search {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.96rem;
+      font-family: inherit;
+    }
+    .vocab-search:focus { outline: none; border-color: var(--primary); }
+    .vocab-controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .pill-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    [data-theme="dark"] .pill-btn.active { color: #0f172a; }
+    .vocab-empty { text-align: center; color: var(--text-muted); padding: 36px 16px; background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius); }
+    .nb-date-link { font-size: 0.78rem; font-weight: 700; color: var(--primary); background: var(--primary-soft); padding: 2px 8px; border-radius: 999px; text-decoration: none; }
+    .nb-date-link:hover { opacity: 0.85; }
+
     footer { text-align: center; font-size: 0.85rem; color: var(--text-muted); margin-top: 28px; }
     .hidden { display: none !important; }
   </style>
@@ -390,12 +482,9 @@
       </header>
 
       <div class="push-tip" id="pushTip"></div>
-      <div class="view-tabs" role="tablist">
-        <button class="tab-btn active" id="tabDaily" type="button" role="tab" aria-selected="true">📰 每日課程</button>
-        <button class="tab-btn" id="tabWeekly" type="button" role="tab" aria-selected="false">📅 每週總結</button>
-      </div>
       <main class="lesson-list" id="lessonList"></main>
       <section class="hidden" id="weeklyList"></section>
+      <section class="hidden" id="vocabBookView"></section>
     </div>
 
     <!-- Single Lesson Reader View -->
@@ -503,6 +592,24 @@
 
     <footer>每日英文新聞學習 · 單檔整合版 · 自動由雲端更新</footer>
   </div>
+
+  <!-- App-style Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="主要分頁">
+    <div class="bottom-nav-inner">
+      <button class="bnav-btn active" id="navDaily" type="button" aria-selected="true">
+        <span class="bnav-icon">📰</span>
+        <span class="bnav-label">每日</span>
+      </button>
+      <button class="bnav-btn" id="navWeekly" type="button" aria-selected="false">
+        <span class="bnav-icon">📅</span>
+        <span class="bnav-label">週報</span>
+      </button>
+      <button class="bnav-btn" id="navVocab" type="button" aria-selected="false">
+        <span class="bnav-icon">📓</span>
+        <span class="bnav-label">單字本</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- LESSONS_DATA_START -->
   <script id="lessons-data" type="application/json">[{"date":"2027-01-01","category":"Entertainment · Games","headline_en":"Actor sues over Grand Theft Auto 6 character\u0027s resemblance to him","headline_zh":"演員指控《俠盜獵車手6》角色外貌神似自己而提起訴訟","source_name":"BBC Entertainment \u0026 Arts","source_url":"https://www.bbc.co.uk/news/articles/cj3vv9nvnk5go?at_medium=RSS\u0026at_campaign=rss","digest_en":"When a famous video game features a character that looks remarkably familiar, it can lead to unexpected legal action. George Anthony Richardson claims that the images of the character Boobie Ike show a striking resemblance to his own likeness. Because of this, the actor has decided to sue the creators over the unauthorized use of his features. Fans of the franchise are following this entertainment news closely as the case unfolds. It is a fascinating reminder of how real-life appearances and digital art sometimes cross paths.","digest_zh":"當知名電玩遊戲中的角色看起來極為眼熟時，可能會引發意料之外的法律行動。喬治·安東尼·理查森聲稱，角色「布比·艾克」的影像與他本人有著驚人的相似度。因此，這位演員決定針對未經授權使用其外貌特徵一事對創作者提告。隨著案件的發展，該系列的粉絲們正密切關注這則娛樂新聞。這是一個令人著迷的提醒，讓人看到現實生活中的外表與數位藝術有時是如何交織在一起的。","bullets":{"value":[{"en":"Actor George Anthony Richardson is taking legal action regarding a video game character.","zh":"演員喬治·安東尼·理查森正就一個電玩遊戲角色採取法律行動。"},{"en":"He states that the character Boobie Ike is substantially similar to his personal likeness.","zh":"他表示角色「布比·艾克」與他的個人外貌高度相似。"},{"en":"The lawsuit centers on the unauthorized use of his visual features.","zh":"這起訴訟的核心在於未經授權使用他的視覺特徵。"},{"en":"The story brings an interesting real-life twist to popular entertainment news.","zh":"這則報導為熱門娛樂新聞帶來了一個有趣的現實生活轉折。"}],"Count":4},"vocab":{"value":[{"word":"resemblance","pos":"n.","ipa":"/rɪˈzɛmbəns/","zh":"相似，相像","enDef":"The state of being like or similar to someone or something.","newsEx":"George Anthony Richardson says images of Boobie Ike bear a resemblance to his own likeness.","newsExZh":"喬治·安東尼·理查森表示，「布比·艾克」的影像與他自己的外貌有相似之處。","dailyEx":"People often talk about the strong family resemblance between the two brothers.","dailyExZh":"人們經常談論這兩兄弟之間強烈的家族相似度。"},{"word":"substantially","pos":"adv.","ipa":"/səbˈstænʃəli/","zh":"相當大程度地，實質上","enDef":"To a great extent or degree; considerably.","newsEx":"The actor claims that the game character is substantially similar to him.","newsExZh":"該演員聲稱該遊戲角色與他有實質上的相似之處。","dailyEx":"Our sales have improved substantially since we launched the new website.","dailyExZh":"自從我們推出新網站以來，我們的銷售額有了顯著的改善。"},{"word":"likeness","pos":"n.","ipa":"/ˈlaɪknəs/","zh":"外貌，肖像，相似","enDef":"The fact or quality of being alike; a representation of someone or something, such as a portrait.","newsEx":"The lawsuit argues that the character copies the actor\u0027s likeness without permission.","newsExZh":"這場訴訟主張該角色未經許可複製了該演員的外貌。"},{"word":"unauthorized","pos":"adj.","ipa":"/ʌnˈɔːθəraɪzd/","zh":"未經授權的，擅自的","enDef":"Not having official permission or approval.","newsEx":"The legal action highlights concerns over the unauthorized use of real people\u0027s features in media.","newsExZh":"這起法律行動突顯了對媒體中未經授權使用真實人物特徵的擔憂。","dailyEx":"The company investigated the unauthorized access to their secure computer network.","dailyExZh":"該公司調查了對其安全電腦網路的未經授權存取。"},{"word":"franchise","pos":"n.","ipa":"/ˈfræntʃaɪz/","zh":"系列作品，專營權，加盟店","enDef":"A series of media products, such as movies or video games, that share a common brand or universe.","newsEx":"Fans of the popular gaming franchise are eagerly waiting for updates on the lawsuit.","newsExZh":"這個熱門遊戲系列的粉絲們正急切等待有關這場訴訟的最新消息。","dailyEx":"The movie studio plans to turn the hit book into a multi-part film franchise.","dailyExZh":"這家電影製片廠計劃將這本暢銷書改編成多部曲的電影系列。"}],"Count":5},"quiz":{"value":[{"type":"閱讀理解 Reading","q":"What is the main reason George Anthony Richardson is suing?","options":["The game was released on the wrong date.","A game character\u0027s appearance is substantially similar to his likeness.","He was not paid for his voice acting in Grand Theft Auto 6.","The game company used his real name without permission."],"answer":1,"explanation":"選項 B 是正確的。根據文章指出，George Anthony Richardson 認為遊戲角色 Boobie Ike 的外貌與他的 likeness（外貌）「substantially」（實質上）相似。"},{"type":"閱讀理解 Reading","q":"Which video game is mentioned in the news story?","options":["Grand Theft Auto 6","Cyberpunk 2077","Red Dead Redemption 2","Grand Theft Auto 5"],"answer":0,"explanation":"選項 A 是正確的。新聞標題與內文明確提到了《俠盜獵車手6》（Grand Theft Auto 6）。"},{"type":"閱讀理解 Reading","q":"Who reported this entertainment and arts news item?","options":["CNN Entertainment","BBC Entertainment \u0026 Arts","Hollywood Reporter","Reuters Gaming"],"answer":1,"explanation":"選項 B 是正確的。來源資訊（Source）欄位清楚標示為 BBC Entertainment \u0026 Arts。"},{"type":"單字測驗 Vocabulary","q":"Choose the best word for the blank: The actor stated that the digital character shared a striking ________ to his own face.","options":["franchise","resemblance","unauthorized","substantially"],"answer":1,"explanation":"選項 B（resemblance，相似）是正確的，用來形容臉部或外表看起來很像。"},{"type":"單字測驗 Vocabulary","q":"What does the word \"substantially\" mean in the context of the text?","options":["Slightly or a little bit","To a great or considerable extent","Accidental or by chance","Completely invisible"],"answer":1,"explanation":"選項 B 是正確的。「substantially」在此處意為「相當大程度地、實質上」。"},{"type":"單字測驗 Vocabulary","q":"Which term describes a media series or brand like Grand Theft Auto?","options":["Likeness","Unauthorized","Franchise","Resemblance"],"answer":2,"explanation":"選項 C（franchise）是正確的，通常用來指擁有同一個品牌或宇宙的系列電影或遊戲作品。"},{"type":"單字測驗 Vocabulary","q":"Choose the correct antonym or meaning for \"unauthorized\":","options":["Done without official permission or approval","Fully paid and well-regulated","Publicly released with a license","Created by artificial intelligence"],"answer":0,"explanation":"選項 A 是正確的。「unauthorized」代表未經官方許可或批准的。"},{"type":"單字測驗 Vocabulary","q":"In this legal context, what does the word \"likeness\" refer to?","options":["A person\u0027s favorite hobbies","The visual appearance or portrait of a person","A video game console","Financial earnings from a project"],"answer":1,"explanation":"選項 B 是正確的。「likeness」在法律與肖像權脈絡中，指的是個人的外貌、形象或肖像。"}],"Count":8}},{"date":"2026-12-31","category":"Travel · Transit","headline_en":"Following the Footsteps of Freud in Rome","headline_zh":"追隨佛洛伊德在羅馬的足跡","source_name":"The New York Times (Travel)","source_url":"https://www.nytimes.com/2026/12/30/travel/freud-in-rome-and-orvieto.html","digest_en":"The father of psychoanalysis traveled extensively to the Italian capital and nearby Orvieto during the early-20th century. Intrigued by this historical connection, an author who is a frequent visitor decided to investigate his motivations. By exploring these destinations, travelers can discover fascinating insights into a renowned historical figure. Planning a journey to these iconic locations offers a wonderful way to experience classic European charm.","digest_zh":"精神分析之父在二十世紀初曾頻繁前往義大利首都及附近的奧爾維耶托旅行。一位同樣是常客的作家對這段歷史連結感到好奇，於是決定去探究他的動機。透過探索這些目的地，旅客可以發現關於這位著名歷史人物的迷人見解。計劃一趟前往這些標誌性地點的旅程，是體驗歐洲經典魅力的絕佳方式。","bullets":{"value":[{"en":"Freud traveled to Rome and Orvieto repeatedly in the early-20th century.","zh":"佛洛伊德在二十世紀初曾多次前往羅馬和奧爾維耶托旅行。"},{"en":"The author is also a frequent visitor to the region.","zh":"該作者也是該地區的常客。"},{"en":"The journey aims to find out why Freud was drawn to these places.","zh":"這趟旅程旨在找出佛洛伊德為何被這些地方吸引。"},{"en":"The article explores the Italian capital and nearby Orvieto.","zh":"文章探索了義大利首都及附近的奧爾維耶托。"}],"Count":4},"vocab":{"value":[{"word":"capital","pos":"n.","ipa":"/ˈkæpɪtəl/","zh":"首都","enDef":"The most important city or town of a country, usually its seat of government.","newsEx":"The father of psychoanalysis traveled to the Italian capital and nearby Orvieto repeatedly.","newsExZh":"精神分析之父曾多次前往義大利首都及附近的奧爾維耶托。","dailyEx":"Planning a trip to a foreign capital is always an exciting experience.","dailyExZh":"計劃去外國首都旅行總是令人興奮的體驗。"},{"word":"frequent","pos":"adj.","ipa":"/ˈfriːkwənt/","zh":"頻繁的、常去的","enDef":"Happening often or existing in large numbers.","newsEx":"The author, also a frequent visitor, decided to find out why.","newsExZh":"該作者同時也是常客，決定去找出原因。","dailyEx":"She is a frequent traveler who visits Asia several times a year.","dailyExZh":"她是一位經常旅行的人，每年造訪亞洲好幾次。"},{"word":"decide","pos":"v.","ipa":"/dɪˈsaɪd/","zh":"決定","enDef":"To make a choice after thinking about the possibilities.","newsEx":"The author decided to find out why Freud traveled there.","newsExZh":"作者決定找出佛洛伊德為何去那裡旅行的原因。","dailyEx":"We need to decide which destination to visit for our summer vacation.","dailyExZh":"我們需要決定暑假要去哪個目的地參觀。"},{"word":"connect","pos":"v.","ipa":"/kəˈnekt/","zh":"連結、聯繫","enDef":"To join or bring together two or more things.","newsEx":"Exploring historical figures helps us connect past events with modern travel.","newsExZh":"探索歷史人物有助於我們將過去的事件與現代旅行連結起來。","dailyEx":"Good public transportation systems connect the airport directly to the city center.","dailyExZh":"良好的大眾運輸系統將機場直接與市中心連接起來。"},{"word":"explore","pos":"v.","ipa":"/ɪkˈsplɔːr/","zh":"探索、探險","enDef":"To travel through an unfamiliar area in order to learn about it.","newsEx":"Travelers love to explore new cities and uncover their hidden stories.","newsExZh":"旅客喜歡探索新城市並發掘隱藏的故事。","dailyEx":"Remember to wear comfortable shoes when you plan to explore old towns on foot.","dailyExZh":"當你計劃步行探索古鎮時，記得穿舒適的鞋子。"}],"Count":5},"quiz":{"value":[{"type":"閱讀理解 Reading","q":"Which cities did Freud travel to repeatedly in the early-20th century according to the text?","options":["Paris and London","Rome and Orvieto","Berlin and Vienna","Florence and Venice"],"answer":1,"explanation":"選項 (B) 正確。內文明確指出佛洛伊德在二十世紀初曾多次前往義大利首都羅馬及附近的奧爾維耶托。"},{"type":"閱讀理解 Reading","q":"What was the author\u0027s relationship with the destination?","options":["The author is a frequent visitor to the area.","The author lives permanently in Orvieto.","The author is a professional psychoanalyst.","The author dislikes traveling to Italy."],"answer":0,"explanation":"選項 (A) 正確。內文提到作者也是該地區的常客（a frequent visitor）。"},{"type":"閱讀理解 Reading","q":"What did the author decide to do?","options":["Write a biography about psychoanalysis","Build a museum in Rome","Find out why Freud traveled to those places repeatedly","Open a travel agency in Italy"],"answer":2,"explanation":"選項 (C) 正確。內文指出作者決定去找出為什麼佛洛伊德會頻繁造訪這些地方的原因。"},{"type":"單字測驗 Vocabulary","q":"What is the meaning of the word \u0027capital\u0027 in the news context?","options":["A large amount of money for investment","The most important city of a country","A type of ancient building","A famous historical person"],"answer":1,"explanation":"選項 (B) 正確。在此新聞脈絡中，「capital」指的是國家或地區的首要城市——首都（羅馬）。"},{"type":"單字測驗 Vocabulary","q":"Choose the best synonym for \u0027frequent\u0027 as used in \u0027frequent visitor\u0027.","options":["Occasional","Rare","Regular","Former"],"answer":2,"explanation":"選項 (C) 正確。「frequent」意指頻繁的、常去的，與 regular（規律的、常發生的）意思相近。"},{"type":"單字測驗 Vocabulary","q":"Complete the sentence: \u0027She couldn\u0027t _______ which travel package to book for her vacation.\u0027","options":["decide","capital","frequent","connect"],"answer":0,"explanation":"選項 (A) 正確。句子語意為她無法「決定」要預訂哪一個度假旅遊方案，故選 decide。"},{"type":"單字測驗 Vocabulary","q":"Which word means \u0027to join or bring together two or more things\u0027?","options":["explore","decide","connect","capital"],"answer":2,"explanation":"選項 (C) 正確。「connect」的英文定義即為將兩個或多個事物連接、聯繫起來。"},{"type":"單字測驗 Vocabulary","q":"What does it mean to \u0027explore\u0027 a new city?","options":["To ignore it completely","To travel through it to learn about it","To leave it immediately","To build a house there"],"answer":1,"explanation":"選項 (B) 正確。「explore」意指為了深入了解而走訪不熟悉的地方（探索）。"}],"Count":8}},{"date":"2026-12-30","category":"Food · Dining","headline_en":"Regional food dining serves up local history","headline_zh":"在地餐飲端出地方歷史風味","source_name":"NPR Food","source_url":"https://www.npr.org/2026/12/27/nx-s1-6087996-e1/regional-food-dining-serves-up-local-history","digest_en":"Modern restaurants are increasingly adopting a regional approach to highlight local history through their menus. By digging into the heritage of their area, chefs create dishes that offer a unique sense of place. For instance, a Philadelphia restaurant now serves special meals that reflect Pennsylvania Dutch traditions. This trend allows diners to explore cultural roots while enjoying a delicious meal. It is a fantastic way to connect with the past through authentic culinary experiences.","digest_zh":"現代餐廳正日益採取在地化的方式，透過菜單來突顯地方歷史。廚師們深入挖掘該地區的文化遺產，創造出具有獨特在地感的餐點。例如，費城的一家餐廳現在提供反映賓州荷蘭傳統的特色料理。這種趨勢讓食客在享受美味的同時，也能探索文化根源。這是一種透過道地的烹飪體驗與過去連結的絕佳方式。","bullets":{"value":[{"en":"Restaurants are focusing on regional dining to showcase local history.","zh":"餐廳正專注於在地餐飲，以展現地方歷史。"},{"en":"Menus are being designed with hyper-local roots in mind.","zh":"菜單設計時將「超在地」根源納入考量。"},{"en":"Philadelphia is home to restaurants highlighting Pennsylvania Dutch traditions.","zh":"費城有餐廳正在突顯賓州荷蘭人的傳統。"},{"en":"This trend connects diners to the cultural heritage of their surroundings.","zh":"這種趨勢將食客與周遭的文化遺產連結起來。"}],"Count":4},"vocab":{"value":[{"word":"regional","pos":"adj.","ipa":"/ˈriːdʒənl/","zh":"地區的；區域性的","enDef":"Relating to a particular region or area.","newsEx":"The restaurant focuses on regional dining to celebrate local history.","newsExZh":"這家餐廳專注於在地餐飲，以慶祝地方歷史。","dailyEx":"We enjoyed some delicious regional specialties during our trip to the south.","dailyExZh":"我們在南方旅行時，享用了許多美味的在地特色菜。"},{"word":"heritage","pos":"n.","ipa":"/ˈherɪtɪdʒ/","zh":"遺產；傳統","enDef":"The history, traditions, and qualities that a society has had for many years.","newsEx":"Chefs are digging into the local heritage to create authentic dishes.","newsExZh":"廚師們正在挖掘當地遺產，以創造道地的菜餚。","dailyEx":"The city is proud of its rich cultural heritage.","dailyExZh":"這座城市為其豐富的文化遺產感到自豪。"},{"word":"highlight","pos":"v.","ipa":"/ˈhaɪlaɪt/","zh":"強調；突顯","enDef":"To emphasize or make something easier to notice.","newsEx":"The menu is designed to highlight Pennsylvania Dutch traditions.","newsExZh":"這份菜單的設計旨在突顯賓州荷蘭人的傳統。","dailyEx":"The report highlights the importance of eating healthy food.","dailyExZh":"這份報告強調了吃健康食物的重要性。"},{"word":"authentic","pos":"adj.","ipa":"/ɔːˈθentɪk/","zh":"道地的；真實的","enDef":"Real or true; not a copy.","newsEx":"Diners are looking for an authentic experience that reflects local roots.","newsExZh":"食客們正在尋找能反映在地根源的道地體驗。","dailyEx":"This is an authentic Italian recipe passed down through generations.","dailyExZh":"這是代代相傳的道地義大利食譜。"},{"word":"reflect","pos":"v.","ipa":"/rɪˈflekt/","zh":"反映；顯示","enDef":"To show or express something.","newsEx":"The dishes serve to reflect the unique history of the area.","newsExZh":"這些菜餚旨在反映該地區獨特的歷史。","dailyEx":"His choice of clothes seems to reflect his artistic personality.","dailyExZh":"他的穿著選擇似乎反映了他藝術家的個性。"}],"Count":5},"quiz":{"value":[{"type":"閱讀理解 Reading","q":"What is the main goal of the restaurants mentioned in the article?","options":["To serve only fast food","To showcase local history through food","To lower the cost of dining","To open branches in other countries"],"answer":1,"explanation":"選項 B 正確，文章提到餐廳正透過在地餐飲來展現地方歷史。"},{"type":"閱讀理解 Reading","q":"Which specific tradition is mentioned in the Philadelphia restaurant example?","options":["French culinary arts","Pennsylvania Dutch traditions","Modern fusion cooking","Mediterranean diet"],"answer":1,"explanation":"選項 B 正確，文中明確提到費城的餐廳突顯了賓州荷蘭人的傳統。"},{"type":"閱讀理解 Reading","q":"How does the article describe the roots of the meals being served?","options":["Hyper-local","Globalized","Artificial","Expensive"],"answer":0,"explanation":"選項 A 正確，文章提到這些餐點具有「hyper-local」（超在地）的根源。"},{"type":"單字測驗 Vocabulary","q":"Which word means \u0027to emphasize or make something easier to notice\u0027?","options":["Reflect","Highlight","Heritage","Regional"],"answer":1,"explanation":"選項 B 正確，Highlight 的定義即為強調或使某事更顯眼。"},{"type":"單字測驗 Vocabulary","q":"Fill in the blank: \u0027The museum displays many items that represent the cultural ______ of our ancestors.\u0027","options":["Heritage","Regional","Authentic","Reflect"],"answer":0,"explanation":"選項 A 正確，Heritage（遺產）最符合句意，指祖先留下的文化遺產。"},{"type":"單字測驗 Vocabulary","q":"Which word is the best synonym for \u0027real\u0027 or \u0027not a copy\u0027?","options":["Regional","Reflect","Authentic","Highlight"],"answer":2,"explanation":"選項 C 正確，Authentic 的意思就是道地的、真實的。"},{"type":"單字測驗 Vocabulary","q":"Fill in the blank: \u0027The beautiful sunset was ______ in the calm water of the lake.\u0027","options":["Reflected","Highlighted","Authentic","Regional"],"answer":0,"explanation":"選項 A 正確，Reflect 在此處意為「倒映/反映」。"},{"type":"單字測驗 Vocabulary","q":"Which word describes something related to a specific area?","options":["Heritage","Authentic","Regional","Highlight"],"answer":2,"explanation":"選項 C 正確，Regional 的意思是地區的或區域性的。"}],"Count":8}},{"date":"2026-12-29","category":"Lifestyle · Health / Nutrition","headline_en":"10 Nutrition Tips for 2027","headline_zh":"2027 年的 10 個營養建議","source_name":"The New York Times (Well)","source_url":"https://www.nytimes.com/2026/12/28/well/eat/healthy-eating-tips-2027.html","digest_en":"As we approach the new year, experts have synthesized the most vital lessons regarding dietary habits from 2026. This comprehensive guide addresses common concerns, including the impact of sugar consumption and the benefits of incorporating fermented foods into your diet. Readers can also find evidence-based advice on navigating supplement usage and preventing food poisoning. By adopting these practical strategies, you can optimize your well-being and cultivate a more sustainable approach to nutrition. These insights serve as a roadmap to help you refine your eating habits throughout 2027.","digest_zh":"隨著新的一年即將到來，專家們整理了 2026 年關於飲食習慣最關鍵的經驗。這份綜合指南探討了常見的健康疑慮，包括糖分攝取的影響以及將發酵食品納入飲食的好處。讀者還能找到關於補充劑使用和預防食物中毒的實證建議。透過採取這些實用的策略，您可以優化健康狀況並建立更永續的營養觀念。這些見解將作為您在 2027 年改善飲食習慣的指南。","bullets":{"value":[{"en":"The guide summarizes key nutritional findings from 2026.","zh":"該指南總結了 2026 年主要的營養研究結果。"},{"en":"It covers the health effects of sugar and fermented foods.","zh":"內容涵蓋了糖分與發酵食品對健康的影響。"},{"en":"Practical advice on supplements and food safety is provided.","zh":"提供了關於補充劑與食品安全的實用建議。"},{"en":"The tips aim to help readers improve their eating habits in 2027.","zh":"這些建議旨在幫助讀者改善 2027 年的飲食習慣。"}],"Count":4},"vocab":{"value":[{"word":"synthesize","pos":"v.","ipa":"/ˈsɪn.θə.saɪz/","zh":"綜合；合成","enDef":"To combine different ideas or information into a single, coherent whole.","newsEx":"Experts have synthesized the most vital lessons regarding dietary habits from 2026.","newsExZh":"專家們綜合了 2026 年關於飲食習慣最關鍵的經驗。","dailyEx":"The report synthesizes data from several different studies.","dailyExZh":"這份報告綜合了來自多項不同研究的數據。"},{"word":"comprehensive","pos":"adj.","ipa":"/ˌkɒm.prɪˈhen.sɪv/","zh":"全面的；詳盡的","enDef":"Including all or nearly all elements or aspects of something.","newsEx":"This comprehensive guide addresses common concerns about nutrition.","newsExZh":"這份全面的指南探討了關於營養的常見疑慮。","dailyEx":"We offer a comprehensive insurance plan for your home.","dailyExZh":"我們為您的住宅提供全面的保險方案。"},{"word":"incorporate","pos":"v.","ipa":"/ɪnˈkɔː.pər.eɪt/","zh":"納入；包含","enDef":"To take in or contain something as part of a whole.","newsEx":"The guide discusses the benefits of incorporating fermented foods into your diet.","newsExZh":"該指南討論了將發酵食品納入飲食的好處。","dailyEx":"You should incorporate more vegetables into your daily meals.","dailyExZh":"你應該在每日飲食中納入更多蔬菜。"},{"word":"optimize","pos":"v.","ipa":"/ˈɒp.tɪ.maɪz/","zh":"優化；使最完善","enDef":"To make the best or most effective use of a situation or resource.","newsEx":"By adopting these strategies, you can optimize your well-being.","newsExZh":"透過採取這些策略，您可以優化您的健康狀況。","dailyEx":"The company is trying to optimize its production process.","dailyExZh":"公司正試圖優化其生產流程。"},{"word":"refine","pos":"v.","ipa":"/rɪˈfaɪn/","zh":"改進；精煉","enDef":"To improve something by making small changes.","newsEx":"These insights help you refine your eating habits throughout 2027.","newsExZh":"這些見解能幫助您在 2027 年改進您的飲食習慣。","dailyEx":"She spent hours refining her presentation skills.","dailyExZh":"她花了數小時改進她的簡報技巧。"}],"Count":5},"quiz":{"value":[{"type":"閱讀理解 Reading","q":"What is the primary purpose of the article?","options":["To provide a list of recipes for 2027","To summarize nutritional lessons learned in 2026","To warn readers about toxic food additives","To promote specific supplement brands"],"answer":1,"explanation":"正確選項為 B。文章旨在總結 2026 年學到的營養經驗，以作為 2027 年的飲食參考。"},{"type":"閱讀理解 Reading","q":"Which of the following topics is mentioned in the article?","options":["Weight loss surgery","Food poisoning prevention","The history of agriculture","Organic farming certification"],"answer":1,"explanation":"正確選項為 B。文章明確提到指南涵蓋了預防食物中毒的建議。"},{"type":"閱讀理解 Reading","q":"How does the article suggest readers approach their diet in 2027?","options":["By following a strict, restrictive diet","By ignoring expert advice","By adopting practical, evidence-based strategies","By consuming only fermented foods"],"answer":2,"explanation":"正確選項為 C。文章建議讀者透過採用實證的實用策略來優化健康。"},{"type":"單字測驗 Vocabulary","q":"Which word means to combine different parts into a whole?","options":["Synthesize","Refine","Optimize","Incorporate"],"answer":0,"explanation":"正確選項為 A。Synthesize 的意思為綜合或合成。"},{"type":"單字測驗 Vocabulary","q":"If a guide is \u0027comprehensive\u0027, it is:","options":["Very short","Difficult to understand","Including all necessary information","Only for experts"],"answer":2,"explanation":"正確選項為 C。Comprehensive 意指全面的、詳盡的。"},{"type":"單字測驗 Vocabulary","q":"To \u0027incorporate\u0027 something into a plan means to:","options":["Remove it","Include it as a part","Forget about it","Criticize it"],"answer":1,"explanation":"正確選項為 B。Incorporate 指將某物納入或包含在內。"},{"type":"單字測驗 Vocabulary","q":"Which word best fits the sentence: \u0027We need to ____ our daily schedule to save more time.\u0027?","options":["Optimize","Synthesize","Incorporate","Refine"],"answer":0,"explanation":"正確選項為 A。Optimize 在此處意指優化時間表以節省時間。"},{"type":"單字測驗 Vocabulary","q":"To \u0027refine\u0027 a skill means to:","options":["Start it from scratch","Make small improvements to it","Give it up","Teach it to others"],"answer":1,"explanation":"正確選項為 B。Refine 指透過微小的改變來改進事物。"}],"Count":8}},{"date":"2026-12-28","category":"Tech · Law / Policy","headline_en":"The president is now in charge of picking the head of the Copyright Office","headline_zh":"總統現在負責挑選美國版權局的負責人","source_name":"NPR Technology","source_url":"https://www.npr.org/2026/12/27/nx-s1-6082775/the-president-is-now-in-charge-of-picking-the-head-of-the-copyright-office","digest_en":"A recent structural shift dictates that the president is now in charge of picking the head of the Copyright Office. This authority transfer has sparked concern among copyright insiders who worry the change might politicize a traditionally even-handed institution. Such institutional transformation unfolds during a sensitive era marked by numerous legal questions and cases involving copyright and artificial intelligence. Observers closely watch how these regulatory updates will shape future decisions on intellectual property rights. Ultimately, this appointment power places immense weight on executive choices affecting digital technology governance.","digest_zh":"最近的一項結構性轉變規定，總統現在負責挑選版權局的負責人。這種權力移交引發了版權內部人士的擔憂，他們擔心這項改變可能會使一個傳統上公正無私的機構政治化。這種機構變革發生在一個敏感的時期，該時期充滿了涉及版權和人工智慧的眾多法律問題與案件。觀察家們正密切關注這些監規更新將如何塑造未來關於智慧財產權的決定。最終，這項任命權對影響數位科技治理的行政抉擇施加了巨大的份量。","bullets":{"value":[{"en":"The president is now officially responsible for selecting the head of the Copyright Office.","zh":"總統現在正式負責挑選版權局的負責人。"},{"en":"Insiders worry this transition may politicize an otherwise even-handed office.","zh":"業內人士擔心，這一轉變可能會使原本公正的辦公室政治化。"},{"en":"The shift occurs amidst a surge of complex legal questions and cases involving copyright and AI.","zh":"這次轉變發生在涉及版權與AI的大量複雜法律問題與案件激增之際。"},{"en":"The change directly impacts how digital intellectual property matters will be overseen moving forward.","zh":"這項改變直接影響未來數位智慧財產權事務將如何受到監督。"}],"Count":4},"vocab":{"value":[{"word":"politicize","pos":"v.","ipa":"/pəˈlɪtɪsaɪz/","zh":"使政治化","enDef":"To cause something to become a subject of political debate or to give a political character to something.","newsEx":"Some copyright insiders worry that the change might politicize the usually even-handed office.","newsExZh":"一些版權業內人士擔心，這項改變可能會使這個通常公正的辦公室政治化。","dailyEx":"We should avoid trying to politicize a simple community cleanup event.","dailyExZh":"我們應該避免試圖將一個簡單的社區清潔活動政治化。"},{"word":"even-handed","pos":"adj.","ipa":"/ˌiːvən ˈhændɪd/","zh":"公平的、公正無私的","enDef":"Fair and impartial in treatment or judgment.","newsEx":"Insiders worry that the change might politicize the usually even-handed office.","newsExZh":"業內人士擔心這項改變可能會使原本公正無私的辦公室政治化。","dailyEx":"The manager took an even-handed approach to resolving the dispute between the two teams.","dailyExZh":"經理採取了公平的方法來解決兩個團隊之間的爭端。"},{"word":"insider","pos":"n.","ipa":"/ˈɪnsaɪdər/","zh":"內部人士、業內人士","enDef":"A person within an organization or profession who has special knowledge or influence.","newsEx":"Some copyright insiders worry about the new appointment process.","newsExZh":"一些版權業內人士對新的任命程序感到擔憂。","dailyEx":"According to industry insiders, the new smartphone model will be released next month.","dailyExZh":"根據業界內人士透露，這款新的智慧型手機型號將於下個月發布。"},{"word":"authority","pos":"n.","ipa":"/əˈθɔːrəti/","zh":"權力、官方、權威","enDef":"The power or right to give orders, make decisions, and enforce obedience.","newsEx":"The president now holds the authority of picking the head of the Copyright Office.","newsExZh":"總統現在擁有挑選版權局負責人的權力。","dailyEx":"The local government has the authority to regulate zoning laws.","dailyExZh":"當地政府有權規範土地分區法。"},{"word":"governance","pos":"n.","ipa":"/ˈɡʌvərnəns/","zh":"治理、管理方式","enDef":"The action or manner of governing an organization, state, or system.","newsEx":"The shift in leadership impacts the governance of copyright regulations during the AI boom.","newsExZh":"領導層的轉變影響了在AI熱潮期間版權法規的治理方式。","dailyEx":"Good corporate governance ensures transparency and builds trust with investors.","dailyExZh":"良好的公司治理能確保透明度並建立投資人的信任。"}],"Count":5},"quiz":{"value":[{"type":"閱讀理解 Reading","q":"Who is now in charge of picking the head of the Copyright Office according to the news?","options":["The Supreme Court","The president","Congress","Copyright insiders"],"answer":1,"explanation":"正確選項是選項 B (The president)。根據新聞標題與內文，總統現在負責挑選版權局的負責人。"},{"type":"閱讀理解 Reading","q":"What is the main concern of copyright insiders regarding the recent change?","options":["It might politicize the traditionally even-handed office.","It will completely abolish the Copyright Office.","It will lower the salaries of copyright officials.","It will stop all legal cases involving AI immediately."],"answer":0,"explanation":"正確選項是選項 A。內文提到，版權內部人士擔憂這項改變可能會使原本公正無私的辦公室政治化。"},{"type":"閱讀理解 Reading","q":"During what kind of period or situation is this institutional shift taking place?","options":["A time of complete legal certainty in digital media","A period with numerous legal questions and cases involving copyright and AI","An era when AI is entirely banned by the government","A quiet period with zero copyright disputes"],"answer":1,"explanation":"正確選項是選項 B。根據摘要，此轉變發生在有許多涉及版權與AI的法律問題及案件的時期。"},{"type":"單字測驗 Vocabulary","q":"Which vocabulary word means \u0027fair and impartial in treatment or judgment\u0027?","options":["politicize","even-handed","insider","governance"],"answer":1,"explanation":"正確選項是選項 B (even-handed)，意指公平的、公正無私的。"},{"type":"單字測驗 Vocabulary","q":"Choose the correct word to fill in the blank: \u0027Some copyright ______ worry that the change might alter the office\u0027s neutrality.\u0027","options":["authorities","governance","insiders","politicians"],"answer":2,"explanation":"正確選項是選項 C (insiders)，指業內或內部人士，符合新聞中表達擔憂的群體。"},{"type":"單字測驗 Vocabulary","q":"What is the primary meaning of the verb \u0027politicize\u0027?","options":["To make something a subject of political debate or give it a political character","To run for public office in an election","To write a new law for the constitution","To manage financial accounts efficiently"],"answer":0,"explanation":"正確選項是選項 A，意即「使政治化」，讓某事物變成政治辯論的主題或賦予其政治色彩。"},{"type":"單字測驗 Vocabulary","q":"In the sentence \u0027The president holds the _____ to select the official,\u0027 which word fits best?","options":["governance","insider","authority","even-handed"],"answer":2,"explanation":"正確選項是選項 C (authority)，表示「權力」或官方授權。"},{"type":"單字測驗 Vocabulary","q":"Which of the following refers to \u0027the action or manner of governing an organization or system\u0027?","options":["politicize","governance","insider","authority"],"answer":1,"explanation":"正確選項是選項 B (governance)，意即「治理」或管理體系。"}],"Count":8}},{"date":"2026-12-27","category":"Lifestyle · Health / Well-being","headline_en":"How Mental Health Changes in Old Age","headline_zh":"老年時期心理健康如何變化","source_name":"The New York Times (Well)","source_url":"https://www.nytimes.com/2026/12/23/well/mind/mental-health-aging-signs-treatments.html","digest_en":"As individuals enter their later decades, navigating the aging process can often take a significant emotional toll on their well-being. A recent report from The New York Times Well examines how psychological health evolves during this phase of life. It highlights key signs and symptoms that family members and older adults should look out for. Understanding these emotional shifts is essential for providing proper support and recognizing when intervention is necessary.","digest_zh":"當個人進入晚年時，應對老化過程往往會對他們的心理健康造成沉重的精神負擔。《紐約時報》健康專欄最近的一篇報導探討了心理健康在人生的這一階段如何演變。文章強調了家屬和老年人應當注意的關鍵跡象與症狀。理解這些情緒轉變對於提供適當支持以及識別何時需要介入至關重要。","bullets":{"value":[{"en":"The later decades of life can take a heavy emotional toll on individuals.","zh":"人生的晚年可能會對個人造成沉重的情緒負擔。"},{"en":"The report examines how psychological health shifts as people age.","zh":"該報導檢視了隨著人們年齡增長，心理健康如何轉變。"},{"en":"It outlines crucial signs and symptoms to look out for in older adults.","zh":"它概述了在老年人身上需要特別注意的關鍵跡象與症狀。"},{"en":"Recognizing these changes helps determine when medical or emotional support is required.","zh":"認清這些變化有助於判斷何時需要醫療或情緒上的支持。"}],"Count":4},"vocab":{"value":[{"word":"decade","pos":"n.","ipa":"/ˈdɛkeɪd/","zh":"十年","enDef":"A period of ten years.","newsEx":"The later decades can take an emotional toll on older adults.","newsExZh":"晚年十年可能會對老年人造成情緒上的負擔。","dailyEx":"She has lived in this vibrant neighborhood for over a decade.","dailyExZh":"她在這個充滿活力的社區住了十多年。"},{"word":"toll","pos":"n.","ipa":"/toʊl/","zh":"代價、傷亡、負擔","enDef":"An adverse effect or cost, such as suffering, deaths, or damage.","newsEx":"The aging process can take an emotional toll.","newsExZh":"老化過程可能會帶來情緒上的代價與負擔。","dailyEx":"The constant stress of the job began to take a toll on his health.","dailyExZh":"工作帶來的持續壓力開始對他的健康造成損害。"},{"word":"psychological","pos":"adj.","ipa":"/ˌsaɪkəˈlɑːdʒɪkl/","zh":"心理的、精神上的","enDef":"Relating to the mental and emotional state of a person.","newsEx":"The article explores how psychological health changes in old age.","newsExZh":"該文章探討了老年時期的心理健康如何變化。","dailyEx":"Athletes need strong psychological preparation before major competitions.","dailyExZh":"運動員在大型比賽前需要扎實的心理準備。"},{"word":"evolve","pos":"v.","ipa":"/ɪˈvɑːlv/","zh":"演變、進化","enDef":"To develop gradually, especially from a simple to a more complex form.","newsEx":"We need to understand how emotional well-being tends to evolve over time.","newsExZh":"我們需要了解情緒健康隨著時間推移會如何演變。","dailyEx":"Business strategies must evolve to keep up with modern technology.","dailyExZh":"商業策略必須不斷演進以跟上現代科技的腳步。"},{"word":"intervention","pos":"n.","ipa":"/ˌɪntərˈvɛnʃn/","zh":"介入、干預","enDef":"The action or process of intervening, especially to prevent a negative outcome.","newsEx":"Knowing what to look out for helps determine when timely intervention is necessary.","newsExZh":"知道該注意什麼有助於判斷何時需要進行及時的干預。"}],"Count":5},"quiz":{"value":[{"type":"閱讀理解 Reading","q":"According to the news summary, what can the later decades of life do to individuals?","options":["Take an emotional toll","Improve physical stamina instantly","Eliminate all psychological concerns","Guarantee complete financial stability"],"answer":0,"explanation":"正確答案為選項 A。根據摘要第一句「The later decades can take an emotional toll.」，晚年會對情緒造成負擔。"},{"type":"閱讀理解 Reading","q":"What publication source provided this report on aging and mental health?","options":["The Wall Street Journal","The New York Times (Well)","The Guardian","BBC Health"],"answer":1,"explanation":"正確答案為選項 B。資訊來源清楚標示為 The New York Times (Well)。"},{"type":"閱讀理解 Reading","q":"Why is it important to know what signs and symptoms to look out for?","options":["To predict future stock prices","To pass a medical licensing exam","To understand and manage mental health changes in old age","To avoid traveling during old age"],"answer":2,"explanation":"正確答案為選項 C。文章旨在探討老年時期的心理健康變化，並了解該注意的徵兆與症狀以應對這些情緒轉變。"},{"type":"單字測驗 Vocabulary","q":"Which word means \u0027a period of ten years\u0027?","options":["toll","decade","intervention","evolution"],"answer":1,"explanation":"正確答案為選項 B (decade)，意指「十年」。"},{"type":"單字測驗 Vocabulary","q":"In the context of health, what does \u0027toll\u0027 generally refer to?","options":["A financial bonus or reward","An adverse effect, cost, or burden","A travel ticket fee","A joyful celebration"],"answer":1,"explanation":"正確答案為選項 B。在此文中 \u0027toll\u0027 指的是負面的代價或精神負擔（emotional toll）。"},{"type":"單字測驗 Vocabulary","q":"Which adjective is closest in meaning to \u0027relating to a person\u0027s mental and emotional state\u0027?","options":["psychological","mechanical","geographical","architectural"],"answer":0,"explanation":"正確答案為選項 A (psychological)，意為「心理的、精神上的」。"},{"type":"單字測驗 Vocabulary","q":"What does the verb \u0027evolve\u0027 mean?","options":["To destroy completely","To remain completely unchanged","To develop gradually over time","To move backward quickly"],"answer":2,"explanation":"正確答案為選項 C (evolve)，意指隨著時間「逐漸演變或發展」。"},{"type":"單字測驗 Vocabulary","q":"Choose the best definition for \u0027intervention\u0027 in a medical or psychological context.","options":["A casual conversation among friends","The action of stepping in to provide help or prevent a negative outcome","A formal retirement celebration","A type of physical exercise routine"],"answer":1,"explanation":"正確答案為選項 B (intervention)，指為了提供協助或防止惡化而採取的「介入、干預」行動。"}],"Count":8}}]</script>
@@ -905,10 +1012,14 @@
       window.scrollTo({ top: 0, behavior: "auto" });
     }
 
-    const tabDaily = document.getElementById("tabDaily");
-    const tabWeekly = document.getElementById("tabWeekly");
+    const navDaily = document.getElementById("navDaily");
+    const navWeekly = document.getElementById("navWeekly");
+    const navVocab = document.getElementById("navVocab");
     const weeklyListEl = document.getElementById("weeklyList");
+    const vocabBookViewEl = document.getElementById("vocabBookView");
     let currentArchiveTab = "daily";
+    let vocabFilter = "all";
+    let vocabQuery = "";
 
     function getWeekInfo(dateStr) {
       const [y, m, d] = dateStr.split("-").map(Number);
@@ -930,19 +1041,221 @@
       };
     }
 
-    function setArchiveTab(tab) {
-      currentArchiveTab = tab === "weekly" ? "weekly" : "daily";
-      const isWeekly = currentArchiveTab === "weekly";
-      tabDaily.classList.toggle("active", !isWeekly);
-      tabDaily.setAttribute("aria-selected", String(!isWeekly));
-      tabWeekly.classList.toggle("active", isWeekly);
-      tabWeekly.setAttribute("aria-selected", String(isWeekly));
-      lessonListEl.classList.toggle("hidden", isWeekly);
-      weeklyListEl.classList.toggle("hidden", !isWeekly);
-      if (isWeekly) renderWeeklySummaries();
+    function updateBottomNav(activeKey) {
+      const map = { daily: navDaily, weekly: navWeekly, vocab: navVocab };
+      Object.entries(map).forEach(([k, btn]) => {
+        const isOn = k === activeKey;
+        btn.classList.toggle("active", isOn);
+        btn.setAttribute("aria-selected", String(isOn));
+      });
     }
-    tabDaily.addEventListener("click", () => { if (location.hash === "#weekly") location.hash = ""; setArchiveTab("daily"); });
-    tabWeekly.addEventListener("click", () => { if (location.hash !== "#weekly") location.hash = "#weekly"; setArchiveTab("weekly"); });
+
+    function setArchiveTab(tab) {
+      currentArchiveTab = (tab === "weekly" || tab === "vocab") ? tab : "daily";
+      updateBottomNav(currentArchiveTab);
+      lessonListEl.classList.toggle("hidden", currentArchiveTab !== "daily");
+      weeklyListEl.classList.toggle("hidden", currentArchiveTab !== "weekly");
+      vocabBookViewEl.classList.toggle("hidden", currentArchiveTab !== "vocab");
+      if (currentArchiveTab === "weekly") renderWeeklySummaries();
+      if (currentArchiveTab === "vocab") renderVocabBook();
+    }
+
+    navDaily.addEventListener("click", () => {
+      if (location.hash) location.hash = "";
+      else route();
+    });
+    navWeekly.addEventListener("click", () => {
+      if (location.hash !== "#weekly") location.hash = "#weekly";
+      else route();
+    });
+    navVocab.addEventListener("click", () => {
+      if (location.hash !== "#vocab") location.hash = "#vocab";
+      else route();
+    });
+
+    function renderVocabBook() {
+      stopSpeech();
+      document.title = "單字本 | 每日英文新聞學習";
+      const allItems = [];
+      LESSONS.forEach((l) => {
+        const learnedSet = getLearnedSet(l.date);
+        (l.vocab || []).forEach((v) => {
+          allItems.push({ ...v, date: l.date, headline_zh: l.headline_zh, isLearned: learnedSet.has(v.word) });
+        });
+      });
+
+      const totalCount = allItems.length;
+      const learnedCount = allItems.filter((x) => x.isLearned).length;
+      const pendingCount = totalCount - learnedCount;
+
+      vocabBookViewEl.innerHTML = `
+        <div class="vocab-toolbar">
+          <div class="week-metrics" style="margin-bottom:0;">
+            <div class="metric-box">
+              <div class="metric-label">單字總數</div>
+              <div class="metric-value">${totalCount} 字</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">已學會</div>
+              <div class="metric-value is-complete" id="nbLearnedCount">${learnedCount} 字</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">待複習</div>
+              <div class="metric-value" id="nbPendingCount">${pendingCount} 字</div>
+            </div>
+          </div>
+          <input class="vocab-search" id="nbSearch" type="search" placeholder="搜尋單字、中文釋義或日期…" value="${esc(vocabQuery)}" />
+          <div class="vocab-controls-row">
+            <div class="filter-pills">
+              <button class="pill-btn ${vocabFilter === "all" ? "active" : ""}" data-filter="all" type="button">全部 (${totalCount})</button>
+              <button class="pill-btn ${vocabFilter === "pending" ? "active" : ""}" data-filter="pending" type="button">待複習 (${pendingCount})</button>
+              <button class="pill-btn ${vocabFilter === "learned" ? "active" : ""}" data-filter="learned" type="button">已學會 (${learnedCount})</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <label class="speed-control">聲音
+                <select class="speed-select voice-select-dyn" aria-label="單字本聲音性別">
+                  <option value="female">女聲</option>
+                  <option value="male">男聲</option>
+                </select>
+              </label>
+              <label class="speed-control">語速
+                <select class="speed-select rate-select-dyn" aria-label="單字本語速">
+                  <option value="0.6">0.6x</option>
+                  <option value="0.75">0.75x</option>
+                  <option value="0.9">0.9x</option>
+                  <option value="1">1.0x</option>
+                  <option value="1.15">1.15x</option>
+                  <option value="1.3">1.3x</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="vocab-grid" id="nbGrid"></div>
+      `;
+
+      const vSel = vocabBookViewEl.querySelector(".voice-select-dyn");
+      const rSel = vocabBookViewEl.querySelector(".rate-select-dyn");
+      vSel.value = getVoiceGender();
+      rSel.value = String(getSpeechRate());
+      vSel.addEventListener("change", (e) => applyVoiceGender(e.target.value));
+      rSel.addEventListener("change", (e) => applySpeechRate(e.target.value));
+
+      const searchEl = vocabBookViewEl.querySelector("#nbSearch");
+      searchEl.addEventListener("input", () => { vocabQuery = searchEl.value; drawVocabCards(); });
+
+      vocabBookViewEl.querySelectorAll(".pill-btn").forEach((pb) => {
+        pb.addEventListener("click", () => {
+          vocabFilter = pb.dataset.filter;
+          vocabBookViewEl.querySelectorAll(".pill-btn").forEach((b) => b.classList.toggle("active", b === pb));
+          drawVocabCards();
+        });
+      });
+
+      function refreshNbCounts() {
+        let lc = 0;
+        allItems.forEach((item) => {
+          item.isLearned = getLearnedSet(item.date).has(item.word);
+          if (item.isLearned) lc++;
+        });
+        const pc = totalCount - lc;
+        vocabBookViewEl.querySelector("#nbLearnedCount").textContent = `${lc} 字`;
+        vocabBookViewEl.querySelector("#nbPendingCount").textContent = `${pc} 字`;
+        const pills = vocabBookViewEl.querySelectorAll(".pill-btn");
+        pills[0].textContent = `全部 (${totalCount})`;
+        pills[1].textContent = `待複習 (${pc})`;
+        pills[2].textContent = `已學會 (${lc})`;
+      }
+
+      const nbGrid = vocabBookViewEl.querySelector("#nbGrid");
+      function drawVocabCards() {
+        nbGrid.innerHTML = "";
+        const q = vocabQuery.trim().toLowerCase();
+        const filtered = allItems.filter((item) => {
+          if (vocabFilter === "learned" && !item.isLearned) return false;
+          if (vocabFilter === "pending" && item.isLearned) return false;
+          if (q) {
+            const hay = `${item.word} ${item.zh} ${item.enDef || ""} ${item.date}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          nbGrid.innerHTML = `<div class="vocab-empty">找不到符合條件的單字。</div>`;
+          return;
+        }
+
+        filtered.forEach((v) => {
+          const card = document.createElement("div");
+          card.className = "flashcard" + (v.isLearned ? " learned" : "");
+          card.innerHTML = `
+            <div class="flashcard-front" role="button" tabindex="0" aria-expanded="false">
+              <div>
+                <div class="word-main">
+                  <span class="word-title">${esc(v.word)}</span>
+                  <span class="word-pos">${esc(v.pos)}</span>
+                  <span class="word-ipa">${esc(v.ipa)}</span>
+                  <a class="nb-date-link" href="#${encodeURIComponent(v.date)}">${esc(v.date)}</a>
+                </div>
+                <div style="font-weight:700; margin-top:4px;">${esc(v.zh)}</div>
+                <div class="flip-hint">點擊展開英文解釋與例句</div>
+              </div>
+              <div class="card-actions">
+                <button class="icon-btn speak-word-btn" type="button">🔊 發音</button>
+                <label class="learn-toggle"><input type="checkbox" ${v.isLearned ? "checked" : ""} />已學會</label>
+              </div>
+            </div>
+            <div class="flashcard-back">
+              <div class="meaning-row">
+                <p class="meaning-en">${esc(v.enDef)}</p>
+              </div>
+              <div class="example-box">
+                <div class="example-label"><span>News Example · 新聞情境例句</span><button class="icon-btn speak-news-btn" type="button">🔊</button></div>
+                <p class="example-en">${esc(v.newsEx)}</p>
+                <p class="example-zh">${esc(v.newsExZh)}</p>
+              </div>
+              <div class="example-box">
+                <div class="example-label"><span>Daily Example · 日常生活例句</span><button class="icon-btn speak-daily-btn" type="button">🔊</button></div>
+                <p class="example-en">${esc(v.dailyEx)}</p>
+                <p class="example-zh">${esc(v.dailyExZh)}</p>
+              </div>
+            </div>`;
+          const front = card.querySelector(".flashcard-front");
+          const flip = () => {
+            const open = card.classList.toggle("flipped");
+            front.setAttribute("aria-expanded", String(open));
+            front.querySelector(".flip-hint").textContent = open ? "點擊收合例句" : "點擊展開英文解釋與例句";
+          };
+          front.addEventListener("click", (e) => {
+            if (e.target.closest(".card-actions") || e.target.closest(".nb-date-link")) return;
+            flip();
+          });
+          front.addEventListener("keydown", (e) => {
+            if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".card-actions") && !e.target.closest(".nb-date-link")) {
+              e.preventDefault(); flip();
+            }
+          });
+          const spW = card.querySelector(".speak-word-btn");
+          const spN = card.querySelector(".speak-news-btn");
+          const spD = card.querySelector(".speak-daily-btn");
+          spW.addEventListener("click", (e) => { e.stopPropagation(); speak(v.word, spW); });
+          spN.addEventListener("click", () => speak(v.newsEx, spN));
+          spD.addEventListener("click", () => speak(v.dailyEx, spD));
+          const cb = card.querySelector("input[type='checkbox']");
+          cb.addEventListener("change", () => {
+            const set = getLearnedSet(v.date);
+            if (cb.checked) { set.add(v.word); card.classList.add("learned"); }
+            else { set.delete(v.word); card.classList.remove("learned"); }
+            localStorage.setItem(`daily-us-news-${v.date}-learned`, JSON.stringify([...set]));
+            refreshNbCounts();
+            if (vocabFilter !== "all") drawVocabCards();
+          });
+          nbGrid.appendChild(card);
+        });
+      }
+      drawVocabCards();
+    }
 
     function renderWeeklySummaries() {
       stopSpeech();
@@ -1121,17 +1434,26 @@
       if (hash === "weekly") {
         renderArchive();
         setArchiveTab("weekly");
+        window.scrollTo({ top: 0, behavior: "auto" });
+        return;
+      }
+      if (hash === "vocab") {
+        renderArchive();
+        setArchiveTab("vocab");
+        window.scrollTo({ top: 0, behavior: "auto" });
         return;
       }
       if (hash) {
         const idx = LESSONS.findIndex((l) => l.date === hash);
         if (idx !== -1) {
+          updateBottomNav("daily");
           renderLesson(idx);
           return;
         }
       }
       renderArchive();
       setArchiveTab("daily");
+      window.scrollTo({ top: 0, behavior: "auto" });
     }
 
     window.addEventListener("hashchange", route);
